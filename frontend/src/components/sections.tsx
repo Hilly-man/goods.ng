@@ -6,26 +6,6 @@ import { CategoryIcon, tintFor } from "./icons";
 import { VerifiedBadge } from "./badges";
 import { AutoCarousel } from "./auto-carousel";
 
-const CATEGORY_ARTWORK: Record<string, string> = {
-  "phones-tablets": "/category-icons/mobile_phone.png",
-  electronics: "/category-icons/television.png",
-  vehicles: "/category-icons/automobile.png",
-  agriculture: "/category-icons/ear_of_corn.png",
-  "computers-accessories": "/category-icons/laptop.png",
-  "home-appliances": "/category-icons/electric_plug.png",
-  fashion: "/category-icons/dress.png",
-  "baby-kids": "/category-icons/teddy_bear.png",
-  "beauty-personal-care": "/category-icons/lotion_bottle.png",
-  "business-equipment": "/category-icons/briefcase.png",
-  "property-real-estate": "/category-icons/house.png",
-  "shoes-bags": "/category-icons/handbag.png",
-  "sports-fitness": "/category-icons/bicycle.png",
-  "automobile-parts": "/category-icons/hammer_and_wrench.png",
-  "general-merchandise": "/category-icons/shopping_bags.png",
-  "home-furniture": "/category-icons/couch_and_lamp.png",
-  "industrial-equipment": "/category-icons/factory.png",
-};
-
 export function SectionHeader({ title, href, sub, action }: { title: string; href?: string; sub?: string; action?: React.ReactNode }) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
@@ -78,32 +58,28 @@ export function CategoryTiles({ categories }: { categories: Category[] }) {
   return (
     <nav aria-label="Categories" className="-mx-3 px-3">
       <AutoCarousel label="Categories" arrows={false} slideClassName="basis-[86px]">
-        {byListings(categories).map((c) => {
-          const artwork = CATEGORY_ARTWORK[c.slug];
-          const image = artwork ?? c.image_url;
-          return (
-            <Link
-              key={c.id}
-              href={`/c/${c.slug}`}
-              className="flex w-[86px] flex-col items-center gap-1.5 rounded-xl p-1 text-center"
-            >
-              <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#EAF2F7] p-1.5">
-                {image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={image}
-                    alt=""
-                    loading="lazy"
-                    className={`size-full ${artwork ? "object-contain" : "rounded-[10px] bg-white object-cover"}`}
-                  />
-                ) : (
-                  <CategoryIcon name={c.icon} className="size-6 text-brand-700" />
-                )}
-              </span>
-              <span className="w-full truncate text-[11.5px] font-medium leading-tight">{c.name}</span>
-            </Link>
-          );
-        })}
+        {byListings(categories).map((c) => (
+          <Link
+            key={c.id}
+            href={`/c/${c.slug}`}
+            className="flex w-[86px] flex-col items-center gap-1.5 rounded-xl p-1 text-center"
+          >
+            <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#EAF2F7] p-1.5">
+              {c.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={c.image_url}
+                  alt=""
+                  loading="lazy"
+                  className="size-full rounded-[10px] bg-white object-cover"
+                />
+              ) : (
+                <CategoryIcon name={c.icon} className="size-6 text-brand-700" />
+              )}
+            </span>
+            <span className="w-full truncate text-[11.5px] font-medium leading-tight">{c.name}</span>
+          </Link>
+        ))}
       </AutoCarousel>
     </nav>
   );
