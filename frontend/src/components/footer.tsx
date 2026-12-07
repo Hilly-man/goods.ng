@@ -58,7 +58,7 @@ export function Footer() {
   return (
     <div className="site-footer">
       <AfricaSkyline />
-      <footer className="bg-brand-950 pb-24 text-white/80 md:pb-0" style={{ backgroundImage: ADIRE_TEXTURE }}>
+      <footer className="bg-brand-950 pb-8 text-white/80 md:pb-0" style={{ backgroundImage: ADIRE_TEXTURE }}>
         {/* Phones: short and simple */}
         <div className="container-page space-y-6 py-8 md:hidden">
           <div className="flex flex-col items-center gap-2 text-center">

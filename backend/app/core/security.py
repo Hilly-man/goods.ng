@@ -198,6 +198,13 @@ def decrypt_field(token: str) -> str:
     return _fernet().decrypt(token.encode()).decode()
 
 
+def lookup_hash(kind: str, value: str) -> str:
+    """Keyed, deterministic hash of an identifier (e.g. an ID number) so duplicates can be found
+    without storing or decrypting the value itself."""
+    normalised = "".join(ch for ch in value if ch.isalnum()).upper()
+    return hmac.new(settings.data_encryption_key.encode(), f"{kind}:{normalised}".encode(), hashlib.sha256).hexdigest()
+
+
 def mask(value: str, keep: int = 4) -> str:
     return "•" * max(len(value) - keep, 0) + value[-keep:]
 
