@@ -1,0 +1,5 @@
+package ng.goods.goods_ng_mobile
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity()

@@ -6,7 +6,7 @@ Last updated: 10 November 2026.
 
 | Check | Result |
 |---|---|
-| Backend tests (pytest, real PostgreSQL) | **217 passed** |
+| Backend tests (pytest, real PostgreSQL) | **235 passed** |
 | Frontend unit tests (vitest) | **5 passed** |
 | E2E (Playwright, mobile viewport, production build) | **6 passed**: redesigned product page; full protected purchase lifecycle; negotiation → checkout at agreed price; direct-contact warning gate; mandatory-guarantor and one-running-plan rules; TOTP 2FA login challenge |
 | Security controls | TOTP 2FA with recovery codes and replay protection · trusted-proxy IP resolution · CSP and HSTS headers |
@@ -32,7 +32,7 @@ Last updated: 10 November 2026.
 | 11 | Payments abstraction (mock, Paystack, Flutterwave adapters) and checkout choice: Protected Checkout or pay the seller directly outside the app | Done — **Paystack/Flutterwave not yet exercised against sandbox** |
 | 12 | Protected checkout & escrow (state machine, ledger, disputes, refunds) | Done against **mock escrow partner** |
 | 13 | Orders & delivery (manual tracking, evidence, auto-release, buyer-only delivery PIN, carrier provider abstraction — mock, arrange-outside-app delivery option) | Done |
-| 14 | BNPL (Goods Flex): 40% down + 60% over 3/6 months at 3%/month, bank-statement credit limit, **mandatory guarantor**, verification tiers, **one running plan at a time**, per-listing seller opt-in with 70/30 financing-charge share | Done against **mock lending partner and mock open-banking provider** |
+| 14 | BNPL (Goods Flex): 40% down + 60% over 3/6 months at 3%/month, bank-statement credit limit, **mandatory guarantor**, verification tiers, **one running plan at a time**, per-listing seller opt-in with 70/30 financing-charge share. Buyer booking fee + lender merchant fee split, signed lender settlement webhooks, **KYC/track-record seller gate**, and **buyer/seller collusion checks** (BVN, phone, bank account, address) | Done against **mock lending partner and mock open-banking provider** |
 | 15 | Reviews & ratings | Done |
 | 16 | Notifications (in-app, outbox for email/SMS, preferences) | Done — **email/SMS senders are console stubs** |
 | 17 | Administration (19 sections, granular RBAC, audit logs, live traffic stats, full seller dashboard with listings and moderation, orders, verification and wallet; all-seller wallet balances; listing filter by seller; admin listing editor with category, delivery options and photos) | Done |
@@ -43,7 +43,7 @@ Last updated: 10 November 2026.
 ## What is mocked (and must not be described as live)
 
 - **Escrow partner:** `MockEscrowProvider`. Goods.ng needs a contract with a CBN-licensed escrow or payment partner and an adapter implementing `EscrowProvider` (`backend/app/integrations/escrow.py`).
-- **Lending partner (Goods Flex):** `MockFinancingProvider`, whose pricing (40% down payment, then 3% flat per month on the financed balance for 3 or 6 months) and affordability rule are illustrative. A licensed lender adapter must implement `FinancingProvider`, and real terms must be reviewed against FCCPC digital lending regulations.
+- **Lending partner (Goods Flex):** `MockFinancingProvider`, whose pricing (40% down payment, then 3% flat per month on the financed balance for 3 or 6 months), booking fee and merchant fee are illustrative. A licensed lender adapter must implement `FinancingProvider` including `verify_webhook`/`parse_webhook` for signed settlement events, and real terms must be reviewed against FCCPC digital lending regulations. The mock settles instantly; setting `settlement_mode = "webhook"` exercises the asynchronous lender flow.
 - **Open banking (Goods Flex credit limit):** `MockBankDataProvider` generates deterministic six-month statements for test personas, and a `MonoBankDataProvider` adapter is implemented against Mono's v2 API. The Mono adapter is **not yet tested against a Mono sandbox account**; set `BANK_DATA_PROVIDER=mono` with `test_sk_…` keys in staging. The credit engine's thresholds are configurable but illustrative and need review against the lender's credit policy and FCCPC digital lending rules.
 - **Payments:** development uses the mock provider. The Paystack and Flutterwave adapters follow the providers' public documentation but **have not been tested against a sandbox account**.
 - **Email/SMS:** messages are queued in an outbox. Development uses a console logger; production adapters for **Termii SMS**, **Postmark** and **SMTP** are implemented but have **not been sandbox-tested** yet. Set `SMS_PROVIDER=termii` and `EMAIL_PROVIDER=postmark|smtp` with credentials in staging.

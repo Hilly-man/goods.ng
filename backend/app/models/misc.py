@@ -119,6 +119,14 @@ class FinancingAgreement(UUIDPk, Timestamps, Base):
     accepted_at: Mapped[datetime]
     accepted_ip: Mapped[str | None] = mapped_column(String(64))
     outstanding_balance: Mapped[Decimal]
+    # Fees at acceptance (snapshot): buyer booking fee paid upfront, lender merchant fee withheld at settlement.
+    booking_fee: Mapped[Decimal] = mapped_column(default=Decimal("0"), server_default="0")
+    merchant_fee: Mapped[Decimal] = mapped_column(default=Decimal("0"), server_default="0")
+    # Partner disbursement. "instant" mock partners settle after the down payment; webhook partners settle later.
+    settlement_status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
+    settlement_reference: Mapped[str | None] = mapped_column(String(120), unique=True)
+    settled_at: Mapped[datetime | None]
+    down_payment_paid_at: Mapped[datetime | None]
     status: Mapped[BnplStatus] = mapped_column(StrEnum(BnplStatus), default=BnplStatus.ACCEPTED)
 
     application: Mapped[BnplApplication] = relationship(back_populates="agreement")

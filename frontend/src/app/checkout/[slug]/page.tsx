@@ -197,7 +197,7 @@ function Checkout({ slug, user }: { slug: string; user: User }) {
                 <button type="button" key={o.tenor_months} onClick={() => setTenor(o.tenor_months)} className={clsx("rounded-xl border p-3 text-left", tenor === o.tenor_months ? "border-brand-600 bg-brand-50" : "border-line")}>
                   <span className="block text-sm font-semibold">{o.tenor_months} months</span>
                   <span className="block text-lg font-bold">{naira(o.monthly_installment)}<span className="text-xs font-normal text-muted">/mo</span></span>
-                  <span className="text-xs text-muted">after {naira(o.down_payment)} today</span>
+                  <span className="text-xs text-muted">after {naira(o.due_today ?? o.down_payment)} today</span>
                 </button>
               ))}
             </div>
@@ -227,7 +227,7 @@ function Checkout({ slug, user }: { slug: string; user: User }) {
               <div className="flex justify-between"><dt>Delivery</dt><dd>{Number(quote.delivery_fee) ? naira(quote.delivery_fee) : "Free"}</dd></div>
               <div className="flex justify-between"><dt>Buyer protection fee</dt><dd>{naira(quote.protection_fee)}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd>{naira(quote.total)}</dd></div>
-              {flex && option && <div className="flex justify-between rounded-lg bg-accent-500/20 p-2 font-semibold text-brand-900"><dt>Due today (down payment)</dt><dd>{naira(option.down_payment)}</dd></div>}
+              {flex && option && <div className="flex justify-between rounded-lg bg-accent-500/20 p-2 font-semibold text-brand-900"><dt>Due today (down payment + booking fee)</dt><dd>{naira(option.due_today ?? option.down_payment)}</dd></div>}
             </dl>
           )}
           {err && <Alert tone="bad" className="mt-3">{err}</Alert>}

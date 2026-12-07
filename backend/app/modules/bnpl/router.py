@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -10,8 +11,9 @@ from sqlalchemy import select
 from app.core.cache import check_rate_limit
 from app.core.config import settings
 from app.core.deps import DB, CurrentUser, client_ip
-from app.core.errors import AppError, NotFound
+from app.core.errors import AppError, Forbidden, NotFound
 from app.core.security import CleanStr
+from app.integrations.bnpl import get_financing_provider
 from app.models import BnplApplication, FinancingAgreement, Product
 from app.modules.auth.schemas import normalize_ng_phone
 from app.modules.bnpl import flex, service
@@ -19,6 +21,25 @@ from app.modules.bnpl.flex import PERSONAS
 from app.modules.orders.router import Address
 
 router = APIRouter(prefix="/bnpl", tags=["goods flex (bnpl)"])
+
+
+@router.post("/webhooks/{provider_name}", include_in_schema=False)
+async def partner_webhook(provider_name: str, request: Request, db: DB):
+    """Signed lender webhook: `settlement.funded` releases a funded order; `loan.cancelled` reverses an
+    unfunded application. Processing is idempotent, so the partner can safely retry."""
+    provider = get_financing_provider()
+    if provider.name != provider_name:
+        raise NotFound("Unknown financing provider")
+    body = await request.body()
+    headers = {k.lower(): v for k, v in request.headers.items()}
+    if not provider.verify_webhook(body, headers):
+        raise Forbidden("Invalid signature", code="invalid_signature")
+    try:
+        payload = json.loads(body or b"{}")
+    except ValueError as exc:
+        raise AppError("Invalid webhook payload", code="invalid_payload") from exc
+    event = provider.parse_webhook(payload)
+    return service.handle_provider_webhook(db, event)
 
 
 @router.get("/eligibility")

@@ -30,7 +30,14 @@ from app.models import (
     User,
     WalletHold,
 )
-from app.models.enums import BnplStatus, EntryDirection, InstallmentStatus, PaymentMethod, PaymentPurpose
+from app.models.enums import (
+    BnplStatus,
+    EntryDirection,
+    InstallmentStatus,
+    PaymentMethod,
+    PaymentPurpose,
+    PaymentStatus,
+)
 from app.modules.bnpl import lifecycle as life
 from app.modules.ledger import service as ledger
 from app.modules.notifications.service import notify
@@ -126,6 +133,15 @@ def apply(db: Session, user: User, *, product_id, quantity, negotiation_id, deli
         raise NotFound("Listing not found")
     if not product.bnpl_enabled:
         raise AppError("Goods Flex is not available for this listing", code="bnpl_unavailable")
+    seller = db.get(SellerProfile, product.seller_id)
+    if not seller:
+        raise NotFound("Seller not found")
+    from app.modules.bnpl.policy import assert_seller_eligible
+
+    assert_seller_eligible(seller)
+    from app.modules.bnpl.risk import assert_no_collusion
+
+    assert_no_collusion(db, user, seller, address)
     q = orders.price_checkout(db, user, product, quantity, negotiation_id, delivery_index)
     info = flex.ensure_can_apply(db, user, q["total"])  # one running plan + credit limit
     assessment = info["assessment"]
@@ -226,11 +242,14 @@ def accept(db: Session, user: User, application_id, ip: str) -> Payment:
     t = a.offer_terms
     agreement_ref = get_financing_provider().accept(application_ref=a.provider_application_ref)
     down = Decimal(t["down_payment"])
+    booking_fee = Decimal(str(t.get("booking_fee", "0")))
+    merchant_fee = Decimal(str(t.get("merchant_fee", "0")))
     ag = FinancingAgreement(
         application_id=a.id, provider_agreement_ref=agreement_ref, purchase_amount=a.purchase_amount,
         down_payment=down, financed_amount=Decimal(t["financed_amount"]), financing_charge=Decimal(t["financing_charge"]),
         total_payable=Decimal(t["total_payable"]), tenor_months=a.tenor_months, terms_snapshot=t, accepted_at=utcnow(),
         accepted_ip=ip, outstanding_balance=Decimal(t["financed_amount"]) + Decimal(t["financing_charge"]),
+        booking_fee=booking_fee, merchant_fee=merchant_fee, settlement_status="pending",
         status=BnplStatus.ACCEPTED,
     )
     db.add(ag)
@@ -239,7 +258,7 @@ def accept(db: Session, user: User, application_id, ip: str) -> Payment:
         db.add(Installment(agreement_id=ag.id, sequence=s["sequence"], due_date=date.fromisoformat(s["due_date"]),
                            amount=Decimal(s["amount"])))
     life.move_application(a, BnplStatus.ACCEPTED)
-    pay = payments.create_payment(db, user=user, purpose=PaymentPurpose.BNPL_DOWN_PAYMENT, amount=down,
+    pay = payments.create_payment(db, user=user, purpose=PaymentPurpose.BNPL_DOWN_PAYMENT, amount=down + booking_fee,
                                   order_id=order.id, bnpl_application_id=a.id,
                                   callback_path=f"/orders/{order.id}/payment", metadata={"order": order.order_number})
     db.commit()
@@ -250,17 +269,136 @@ def accept(db: Session, user: User, application_id, ip: str) -> Payment:
 def _down_paid(db: Session, payment: Payment) -> None:
     a = db.query(BnplApplication).filter_by(id=payment.bnpl_application_id).with_for_update().one()
     ag = a.agreement
-    if a.status != BnplStatus.ACCEPTED or not ag or payment.amount != ag.down_payment or payment.user_id != a.user_id:
+    expected = (ag.down_payment + ag.booking_fee) if ag else Decimal("0")
+    if a.status != BnplStatus.ACCEPTED or not ag or payment.amount != expected or payment.user_id != a.user_id:
         # Late/duplicate/mismatched down payment (e.g. the offer was withdrawn meanwhile): never keep the money.
         _refund_unapplied(db, payment, payment.amount, "Goods Flex down payment could not be applied")
         return
-    # Partner disburses the financed amount to the escrow partner (mock: immediate).
-    life.move_plan(ag, BnplStatus.ACTIVE)
-    order, esc = escrow.lock(db, a.order_id)
-    orders.on_order_funded(db, order, esc, payment)
+    now = utcnow()
+    ag.down_payment_paid_at = now
+    # Buyer cash: the down payment funds escrow; the booking fee is platform revenue (non-escrow cash).
+    ledger.post(db, key=f"bnpl:{ag.id}:down_funding", kind="bnpl_down_funding", reference=str(a.order_id),
+                description=f"Goods Flex down payment for application {a.id}",
+                legs=[ledger.debit(ledger.ESCROW_HOLDING, ag.down_payment),
+                      ledger.debit(ledger.SUBSCRIPTION_RECEIPTS, ag.booking_fee),
+                      ledger.credit(ledger.ESCROW_OBLIGATIONS, ag.down_payment),
+                      ledger.credit(ledger.BNPL_BOOKING_REVENUE, ag.booking_fee)])
+    provider = get_financing_provider()
+    if provider.settlement_mode == "instant":
+        settlement_ref = provider.settle(application_ref=a.provider_application_ref,
+                                         amount=ag.financed_amount, fee=ag.merchant_fee)
+        settle_partner(db, ag, settlement_ref=settlement_ref, amount=None, currency="NGN")
+    else:
+        ag.settlement_status = "pending"
+        notify(db, payment.user_id, "bnpl_decision", "Down payment received",
+               "Your Goods Flex down payment is confirmed. We are waiting for the lender to release the financed "
+               "amount into escrow; the seller will be notified as soon as it arrives.", link=f"/orders/{a.order_id}")
+
+
+def settle_partner(db: Session, ag: FinancingAgreement, *, settlement_ref: str | None, amount: Decimal | None,
+                   currency: str | None) -> None:
+    """Record the lender's disbursement into escrow and release the order to the seller.
+
+    Called immediately by instant partners (mock) or by a signed `settlement.funded` webhook. Idempotent:
+    a duplicate webhook finds `settlement_status == received` and does nothing.
+    """
+    if ag.settlement_status == "received":
+        return
+    net = ag.financed_amount - ag.merchant_fee
+    if amount is not None and amount != net:
+        raise AppError("Lender settlement amount does not match the agreed financing", code="settlement_mismatch",
+                       status_code=409)
+    if currency and currency.upper() != "NGN":
+        raise AppError("Unsupported settlement currency", code="settlement_currency", status_code=409)
+    order = db.get(Order, ag.application.order_id) if ag.application.order_id else None
+    if not order:
+        raise InvalidState("Financing agreement has no order", code="bnpl_order_missing")
+    if order.paid_at and ag.settlement_status != "received":
+        # Another path already funded the order (defensive); record the settlement without double-funding.
+        pass
+    # 2) Lender settles the financed amount minus its merchant fee. The fee is an expense;
+    # 3) the marketplace tops escrow back up from the buyer's booking fee cash.
+    ledger.post(db, key=f"bnpl:{ag.id}:lender_settlement", kind="bnpl_lender_settlement", reference=order.order_number,
+                description=f"Goods Flex lender settlement for {order.order_number}",
+                legs=[ledger.debit(ledger.ESCROW_HOLDING, net),
+                      ledger.debit(ledger.BNPL_MERCHANT_FEES, ag.merchant_fee),
+                      ledger.credit(ledger.ESCROW_OBLIGATIONS, ag.financed_amount)])
+    if ag.merchant_fee > 0:
+        ledger.post(db, key=f"bnpl:{ag.id}:merchant_fee_topup", kind="bnpl_merchant_fee_topup",
+                    reference=order.order_number,
+                    description=f"Goods Flex booking fee covers lender fee for {order.order_number}",
+                    legs=[ledger.debit(ledger.ESCROW_HOLDING, ag.merchant_fee),
+                          ledger.credit(ledger.SUBSCRIPTION_RECEIPTS, ag.merchant_fee)])
+    ag.settlement_status = "received"
+    ag.settlement_reference = settlement_ref or ag.settlement_reference
+    ag.settled_at = utcnow()
+    if ag.status == BnplStatus.ACCEPTED:
+        life.move_plan(ag, BnplStatus.ACTIVE)
+    db.flush()
+    down_payment = db.scalars(select(Payment).where(
+        Payment.bnpl_application_id == ag.application_id,
+        Payment.purpose == PaymentPurpose.BNPL_DOWN_PAYMENT,
+        Payment.status == PaymentStatus.SUCCESS,
+    ).order_by(Payment.created_at.desc())).first()
+    if not down_payment:
+        raise InvalidState("Down payment was not received", code="bnpl_down_payment_missing")
+    if order.status == "pending_payment":
+        o, esc = escrow.lock(db, order.id)
+        orders.on_order_funded(db, o, esc, down_payment, post_ledger=False)
     seller = db.get(SellerProfile, order.seller_id)
-    notify(db, seller.user_id, "new_order", "Goods Flex order funded",
-           f"Order {order.order_number} is fully funded via Goods Flex.", link=f"/seller/orders/{order.id}")
+    if seller:
+        notify(db, seller.user_id, "new_order", "Goods Flex order funded",
+               f"Order {order.order_number} is fully funded by the lender and held in escrow.",
+               link=f"/seller/orders/{order.id}")
+
+
+def handle_provider_webhook(db: Session, event) -> dict:
+    """Verified partner webhook: settle a funded loan or cancel before funding. Safe to retry."""
+    a = db.scalars(select(BnplApplication).where(
+        BnplApplication.provider_application_ref == event.application_ref
+    )).first()
+    if not a:
+        return {"status": "ignored", "reason": "unknown application"}
+    if event.event_type in ("settlement.funded", "escrow.funded", "bnpl.loan.settled"):
+        ag = a.agreement
+        if not ag:
+            return {"status": "ignored", "reason": "no agreement"}
+        if ag.settlement_status == "received":
+            return {"status": "duplicate"}
+        settle_partner(db, ag, settlement_ref=event.settlement_ref, amount=event.amount, currency=event.currency)
+        db.commit()
+        return {"status": "ok"}
+    if event.event_type in ("loan.cancelled", "bnpl.loan.cancelled"):
+        order = db.get(Order, a.order_id) if a.order_id else None
+        if order and order.paid_at:
+            # Money is already in escrow: use the normal refund workflow so the lender is repaid.
+            raise AppError("Order is already funded; use the refund workflow to reverse it",
+                           code="funded_cancellation_requires_refund", status_code=409)
+        down = db.scalars(select(Payment).where(
+            Payment.bnpl_application_id == a.id,
+            Payment.purpose == PaymentPurpose.BNPL_DOWN_PAYMENT,
+            Payment.status == PaymentStatus.SUCCESS,
+        ).order_by(Payment.created_at.desc())).first()
+        if down and down.amount_refunded < down.amount:
+            ag = a.agreement
+            full_refund = down.amount_refunded == 0
+            payments.refund_payment(db, down, down.amount - down.amount_refunded, "Goods Flex loan cancelled")
+            if full_refund and ag and ag.booking_fee > 0:
+                # The booking fee was recognised when the down payment succeeded; reverse it on cancellation.
+                ledger.post(db, key=f"bnpl:{ag.id}:booking_reversal", kind="bnpl_booking_reversal",
+                            reference=down.reference,
+                            description="Goods Flex booking fee refunded after lender cancellation",
+                            legs=[ledger.debit(ledger.BNPL_BOOKING_REVENUE, ag.booking_fee),
+                                  ledger.credit(ledger.SUBSCRIPTION_RECEIPTS, ag.booking_fee)])
+        if order and order.status == "pending_payment":
+            o, esc = escrow.lock(db, order.id)
+            orders.cancel_unpaid(db, o, esc, reason="Lender cancelled the financing")
+        cancel_financing_for_order(db, order, "Lender cancelled the financing") if order else None
+        if a.status not in (BnplStatus.CANCELLED, BnplStatus.DECLINED, BnplStatus.COMPLETED):
+            life.move_application(a, BnplStatus.CANCELLED)
+        db.commit()
+        return {"status": "ok"}
+    return {"status": "ignored", "reason": "unhandled event"}
 
 
 def seller_share_rate(db: Session) -> Decimal:
@@ -489,6 +627,9 @@ def agreement_out(ag: FinancingAgreement) -> dict:
         "financed_amount": f"{ag.financed_amount:.2f}", "financing_charge": f"{ag.financing_charge:.2f}",
         "total_payable": f"{ag.total_payable:.2f}", "outstanding_balance": f"{ag.outstanding_balance:.2f}",
         "tenor_months": ag.tenor_months, "accepted_at": ag.accepted_at, "terms": ag.terms_snapshot,
+        "booking_fee": f"{ag.booking_fee:.2f}", "merchant_fee": f"{ag.merchant_fee:.2f}",
+        "due_today": f"{ag.down_payment + ag.booking_fee:.2f}",
+        "settlement_status": ag.settlement_status, "settled_at": ag.settled_at,
         "installments": [{"id": str(i.id), "sequence": i.sequence, "due_date": i.due_date, "amount": f"{i.amount:.2f}",
                           "amount_paid": f"{i.amount_paid:.2f}", "status": i.status, "paid_at": i.paid_at}
                          for i in ag.installments],

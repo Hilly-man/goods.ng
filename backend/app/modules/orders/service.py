@@ -186,7 +186,8 @@ def _order_paid(db: Session, payment: Payment) -> None:
     on_order_funded(db, order, esc, payment)
 
 
-def on_order_funded(db: Session, order: Order, esc: EscrowTransaction, payment: Payment) -> None:
+def on_order_funded(db: Session, order: Order, esc: EscrowTransaction, payment: Payment, *,
+                    post_ledger: bool = True) -> None:
     if esc.status == S.CANCELLED:
         # Paid after the unpaid order expired: re-reserve if possible, else refund automatically.
         item = order.items[0]
@@ -201,7 +202,7 @@ def on_order_funded(db: Session, order: Order, esc: EscrowTransaction, payment: 
         order.cancelled_at = None
     if esc.status != S.PENDING_PAYMENT:
         return
-    escrow.fund(db, order, esc, payment.reference)
+    escrow.fund(db, order, esc, payment.reference, post_ledger=post_ledger)
     if order.negotiation_id:
         db.execute(update(Negotiation).where(Negotiation.id == order.negotiation_id)
                    .values(status=NegotiationStatus.CONVERTED, version=Negotiation.version + 1))

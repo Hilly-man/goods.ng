@@ -16,7 +16,7 @@
 - **Backend:** container platform (Cloud Run, ECS/Fargate, Fly, Render, Railway…) using `backend/Dockerfile`, with at least 2 instances behind HTTPS. The worker runs the same image with `python -m app.worker` (1+ replicas; jobs take advisory locks).
 - **Database:** managed PostgreSQL 15+ with PITR enabled, private networking and TLS. Each API process opens `DB_POOL_SIZE + DB_MAX_OVERFLOW` connections, so total = that × `WEB_CONCURRENCY` × replicas: size it against `max_connections` and put **PgBouncer** (transaction pooling) in front once you run more than a handful of API replicas. Add read replicas for search/browse before write throughput becomes the limit.
 - **Cache:** managed Redis (required in production).
-- **Storage:** S3-compatible bucket (`STORAGE_BACKEND=s3`). Public images go behind a CDN (`MEDIA_BASE_URL`). KYC documents live under the `private/` prefix with **no public access**, server-side encryption, and access via short-lived signed URLs only.
+- **Storage:** S3-compatible object storage (`STORAGE_BACKEND=s3`). Public listing images go in `S3_BUCKET` and should be served behind a CDN (`MEDIA_BASE_URL`). KYC documents go in the separate `S3_PRIVATE_BUCKET`; block all public access and enable provider-side encryption. Bundled category photos are served from the API image and do not depend on upload storage.
 - **Upload limits:** each input is capped by `MAX_UPLOAD_MB` (8 MB), decoded with Pillow (40 MP decompression-bomb guard), and re-encoded to WebP at 1280px (thumbnail 400px). Listing photos are watermarked with the seller's business name and **Goods.ng** before encoding. `MAX_IMAGES_PER_SELLER` (default 200) caps total listing photos per seller, and the worker purges soft-deleted listings after `DELETED_LISTING_RETENTION_DAYS` (default 30).
 - **Secrets:** use a secret manager (not committed `.env` files). `DATA_ENCRYPTION_KEY` must be backed up separately — losing it makes encrypted KYC identifiers unreadable.
 
@@ -63,10 +63,18 @@ and Key Value (Redis).
 4. To use a custom domain, add it to `goodsng-web`, then update `NEXT_PUBLIC_SITE_URL` (build-time)
    and the API's `FRONTEND_URL`/`CORS_ORIGINS` to `https://your-domain` and redeploy. These values
    default to the `onrender.com` URL via `RENDER_EXTERNAL_URL`.
-5. The Blueprint uses `ENVIRONMENT=staging`, mock providers, console SMS/email and local media
-   storage on a disk attached to the API, so it works without third-party credentials. It is **not
-   production-ready**: before switching to `ENVIRONMENT=production`, configure real providers, S3
-   storage, a captcha, SMS/email and `TRUSTED_PROXY_CIDRS` as described above.
+5. Before applying the paid Blueprint, configure its `goodsng-s3` and `goodsng-public-media`
+   environment groups in Render. Set separate public and private bucket names, the provider's
+   region and (if needed) S3-compatible endpoint, storage credentials, and the HTTPS public media
+   URL/CDN origin. Keep credentials in Render, not in this repository or chat. The public bucket
+   should allow anonymous object reads only; the private bucket must block all public access.
+   The API and worker use object storage, so product uploads survive redeploys and the worker can
+   purge expired listing photos. The web service receives only `MEDIA_BASE_URL` for its CSP,
+   not storage credentials. Bundled category images remain in the API Docker image and are
+   served at `/media/categories`.
+   The Blueprint uses `ENVIRONMENT=staging`, mock payment/escrow/BNPL providers and console
+   SMS/email. It is **not production-ready**: before switching to `ENVIRONMENT=production`,
+   configure real providers, a captcha, SMS/email and `TRUSTED_PROXY_CIDRS` as described above.
 
 ### Free-tier variant
 
@@ -86,9 +94,9 @@ Postgres and free Key Value. Select it as the **Blueprint Path** when creating t
 
 Notes specific to the paid Blueprint:
 
-- The media disk is attached only to the API. The worker cannot purge deleted listing photos from
-  it; with `STORAGE_BACKEND=local` uploads also do not survive without the disk. Use S3
-  (`STORAGE_BACKEND=s3`) for production.
+- Product uploads use the configured public S3 bucket; KYC documents use a separate private
+  bucket. Do not reuse the public bucket for private documents or expose storage credentials to
+  the frontend.
 - Plans and region (`frankfurt`) are chosen for a small production-like deployment; adjust
   `plan` values in `render.yaml` to change cost/capacity.
 - Secrets marked `generateValue: true` are created on first sync. Back up

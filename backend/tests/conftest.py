@@ -4,6 +4,8 @@ import uuid
 from decimal import Decimal
 
 os.environ["ENVIRONMENT"] = "test"
+# Existing fixtures create unverified sellers; Goods Flex gating is exercised explicitly by its own tests.
+os.environ["BNPL_SELLER_GATE_ENABLED"] = "false"
 # Captcha is exercised explicitly in test_captcha.py; everywhere else sign-in stays one call.
 os.environ["CAPTCHA_PROVIDER"] = "off"
 # Real per-action limits in tests, whatever the local .env says.

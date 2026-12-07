@@ -96,18 +96,23 @@ def transition(db: Session, order: Order, esc: EscrowTransaction, to: S, *, acto
                        actor_role=actor_role, note=note, created_at=utcnow()))
 
 
-def fund(db: Session, order: Order, esc: EscrowTransaction, payment_reference: str) -> None:
-    """Payment verified -> safeguard funds with the escrow partner -> await seller."""
+def fund(db: Session, order: Order, esc: EscrowTransaction, payment_reference: str, *, post_ledger: bool = True) -> None:
+    """Payment verified -> safeguard funds with the escrow partner -> await seller.
+
+    `post_ledger=False` is used by Goods Flex, where the cash is split between the buyer's down
+    payment and the lender's settlement and the ledger entries are posted by the BNPL module.
+    """
     transition(db, order, esc, S.PAYMENT_CONFIRMED, actor_role="provider", note=f"Payment {payment_reference} verified")
     hold = get_escrow_provider().create_hold(order_reference=order.order_number, payment_reference=payment_reference,
                                              amount=esc.amount)
     esc.provider_escrow_ref = hold.reference
     esc.funded_at = utcnow()
     order.paid_at = esc.funded_at
-    ledger.post(db, key=f"escrow:{esc.id}:funded", kind="escrow_funded", reference=order.order_number,
-                description=f"Protected checkout funds held for order {order.order_number}",
-                legs=[ledger.debit(ledger.ESCROW_HOLDING, esc.amount),
-                      ledger.credit(ledger.ESCROW_OBLIGATIONS, esc.amount)])
+    if post_ledger:
+        ledger.post(db, key=f"escrow:{esc.id}:funded", kind="escrow_funded", reference=order.order_number,
+                    description=f"Protected checkout funds held for order {order.order_number}",
+                    legs=[ledger.debit(ledger.ESCROW_HOLDING, esc.amount),
+                          ledger.credit(ledger.ESCROW_OBLIGATIONS, esc.amount)])
     transition(db, order, esc, S.FUNDS_SAFEGUARDED, actor_role="provider", note=f"Held by escrow partner ({hold.reference})")
     transition(db, order, esc, S.AWAITING_SELLER, actor_role="system")
 

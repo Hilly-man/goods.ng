@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     flutterwave_secret_key: str | None = None
     flutterwave_webhook_hash: str | None = None
     mock_provider_secret: str = "mock-webhook-signing-secret"
+    # Goods Flex (BNPL) operating rules. The licensed partner may override its own terms.
+    bnpl_booking_fee_rate: Decimal = Decimal("0.03")  # buyer booking fee on the financed amount
+    bnpl_merchant_fee_rate: Decimal = Decimal("0.04")  # lender merchant fee on the financed amount
+    bnpl_seller_gate_enabled: bool = True  # only KYC-verified sellers with a track record may offer Flex
+    bnpl_min_seller_sales: int = 3
     # Mono Connect (open banking). Both keys come from the Mono dashboard.
     mono_secret_key: str | None = None
     # Google sign-in (OIDC). Without credentials, development/test use a clearly-labelled mock consent page
@@ -92,7 +97,9 @@ class Settings(BaseSettings):
     local_media_dir: str = "media"
     media_base_url: str = "/media"  # relative: served via the frontend rewrite; set to a CDN URL in production
     s3_bucket: str | None = None
+    s3_private_bucket: str | None = None
     s3_endpoint_url: str | None = None
+    aws_default_region: str | None = None
     max_upload_mb: int = 8
     # Storage cap per seller. Each photo is re-encoded to a bounded WebP, so a count cap also
     # bounds bytes. Includes photos on soft-deleted listings until they are hard-deleted.
@@ -181,11 +188,24 @@ class Settings(BaseSettings):
             problems.append("OTP_SECRET must be set")
         if self.data_encryption_key.startswith("dev-only"):
             problems.append("DATA_ENCRYPTION_KEY must be set")
+        if self.storage_backend == "s3":
+            if not self.s3_bucket:
+                problems.append("S3_BUCKET is required when STORAGE_BACKEND=s3")
+            if not self.s3_private_bucket:
+                problems.append("S3_PRIVATE_BUCKET is required when STORAGE_BACKEND=s3")
+            elif self.s3_private_bucket == self.s3_bucket:
+                problems.append("S3_PRIVATE_BUCKET must differ from the public S3_BUCKET")
+            if not self.aws_default_region:
+                problems.append("AWS_DEFAULT_REGION is required when STORAGE_BACKEND=s3")
+            if not self.media_base_url.startswith("https://"):
+                problems.append("MEDIA_BASE_URL must be an HTTPS URL when STORAGE_BACKEND=s3")
+            if self.s3_endpoint_url and not self.s3_endpoint_url.startswith("https://"):
+                problems.append("S3_ENDPOINT_URL must be HTTPS")
         if self.environment == "production":
             if self.database_require_ssl and not any(m in self.database_url for m in ("sslmode=require", "sslmode=verify-full", "sslmode=verify-ca")):
                 problems.append("DATABASE_URL must use sslmode=require (or verify-full) in production")
-            if self.storage_backend != "s3" or not self.s3_bucket:
-                problems.append("STORAGE_BACKEND=s3 with S3_BUCKET is required in production (durable, private KYC storage)")
+            if self.storage_backend != "s3":
+                problems.append("STORAGE_BACKEND=s3 is required in production")
             if not self.redis_url:
                 problems.append("REDIS_URL is required in production (shared rate limiting and cache)")
             if self.payment_provider == "mock":

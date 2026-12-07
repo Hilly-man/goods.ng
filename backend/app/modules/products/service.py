@@ -158,7 +158,9 @@ def _card_kwargs(p: Product, premium: bool, fav: bool) -> dict:
         image_count=len(p.images), is_featured=_featured_now(p), promoted_tier=_promotion_tier_now(p),
         created_at=p.created_at,
         seller=seller_card(p.seller, premium), category=CategoryRef(id=p.category.id, name=p.category.name, slug=p.category.slug),
-        protected_checkout_enabled=p.protected_checkout_enabled, bnpl_enabled=p.bnpl_enabled, is_favourite=fav,
+        protected_checkout_enabled=p.protected_checkout_enabled,
+        # Never advertise financing on a listing whose seller no longer meets the KYC/track-record gate.
+        bnpl_enabled=p.bnpl_enabled and _bnpl_seller_ok(p.seller), is_favourite=fav,
         # Masonry cards (Jiji-style): the photo's real shape sets the card height, plus a short description.
         image_width=first.width if first else None, image_height=first.height if first else None,
         snippet=_snippet(p.description),
@@ -256,12 +258,27 @@ def _verified_expr():
     return Product.seller.has(SellerProfile.verification_level.in_([VerificationLevel.IDENTITY, VerificationLevel.BUSINESS]))
 
 
+def _bnpl_seller_ok(seller: SellerProfile) -> bool:
+    from app.modules.bnpl.policy import is_seller_eligible
+
+    return is_seller_eligible(seller)
+
+
 def flag_expr(key: str):
+    bnpl_expr = Product.bnpl_enabled.is_(True)
+    if settings.bnpl_seller_gate_enabled:
+        bnpl_expr = and_(
+            bnpl_expr,
+            Product.seller.has(SellerProfile.verification_level.in_(
+                [VerificationLevel.IDENTITY, VerificationLevel.BUSINESS])),
+            Product.seller.has(SellerProfile.completed_sales >= settings.bnpl_min_seller_sales),
+            Product.seller.has(SellerProfile.is_suspended.is_(False)),
+        )
     return {
         "verified_only": _verified_expr(),
         "premium_only": premium_exists_for(Product.seller_id),
         "negotiable": Product.negotiable.is_(True),
-        "bnpl": Product.bnpl_enabled.is_(True),
+        "bnpl": bnpl_expr,
         "protected": Product.protected_checkout_enabled.is_(True),
         "with_photos": Product.images.any(),
     }[key]
@@ -471,6 +488,10 @@ def _moderation_required(db: Session) -> bool:
 def create_product(db: Session, seller: SellerProfile, data: ProductIn) -> Product:
     if data.bnpl_enabled and not data.bnpl_terms_accepted:
         raise AppError("Accept the Goods Flex seller terms to enable instalments", code="bnpl_terms_required")
+    if data.bnpl_enabled:
+        from app.modules.bnpl.policy import assert_seller_eligible
+
+        assert_seller_eligible(seller)
     cat_id, sub_id = _resolve_category(db, data.category_id)
     city = canonical_city(db, data.state, clean_text(data.city))
     status = ProductStatus.PENDING_REVIEW if _moderation_required(db) else ProductStatus.ACTIVE
@@ -505,6 +526,10 @@ def update_product(db: Session, seller: SellerProfile, product_id, data: Product
     p = get_owned(db, seller, product_id)
     values = data.model_dump(exclude_unset=True)
     accepted = bool(values.pop("bnpl_terms_accepted", False))
+    if "bnpl_enabled" in values and values["bnpl_enabled"]:
+        from app.modules.bnpl.policy import assert_seller_eligible
+
+        assert_seller_eligible(seller)
     if "bnpl_enabled" in values:
         enabling = values["bnpl_enabled"]
         needs_terms = enabling and (not p.bnpl_enabled or p.bnpl_terms_version != BNPL_SELLER_TERMS_VERSION)

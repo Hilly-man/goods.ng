@@ -309,6 +309,9 @@ export interface FinancingOption {
   monthly_installment: Money;
   schedule: { sequence: number; due_date: string; amount: Money }[];
   apr_disclosure: string;
+  booking_fee?: Money;
+  merchant_fee?: Money;
+  due_today?: Money;
 }
 
 export interface PromotionPackage {

@@ -8,6 +8,8 @@ Account scheme (NGN):
   revenue:protection_fees             buyer protection fees on completed sales
   asset:subscription_receipts         subscription/promotion payments collected via provider
   revenue:subscriptions               premium seller subscription revenue
+  revenue:bnpl_booking_fees           buyer booking fees on Goods Flex orders
+  expense:bnpl_merchant_fees          lender merchant fees on Goods Flex orders
 
 Posting is idempotent by key: re-posting the same key returns the existing transaction rather than
 double-counting. Balance is enforced in Python here AND by a deferred DB constraint trigger.
@@ -33,6 +35,8 @@ SUBSCRIPTION_RECEIPTS = ("asset:provider_receipts", "Provider receipts (non-escr
 FLEX_SELLER_SHARE = ("expense:flex_seller_share", "Goods Flex seller share", LedgerAccountType.EXPENSE)
 SUBSCRIPTION_REVENUE = ("revenue:subscriptions", "Premium subscriptions", LedgerAccountType.REVENUE)
 PROMOTION_REVENUE = ("revenue:promotions", "Listing promotions", LedgerAccountType.REVENUE)
+BNPL_BOOKING_REVENUE = ("revenue:bnpl_booking_fees", "Goods Flex booking fees", LedgerAccountType.REVENUE)
+BNPL_MERCHANT_FEES = ("expense:bnpl_merchant_fees", "Goods Flex lender merchant fees", LedgerAccountType.EXPENSE)
 
 
 def seller_payable(seller_id) -> tuple[str, str, LedgerAccountType]:

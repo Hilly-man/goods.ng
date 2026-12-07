@@ -4,6 +4,15 @@ const rawApi = process.env.API_INTERNAL_URL ?? "http://localhost:8000";
 // Render can inject a private "host:port" value; Next needs an absolute URL for rewrites.
 const API = (/^https?:\/\//i.test(rawApi) ? rawApi : `http://${rawApi}`).replace(/\/+$/, "");
 const isDev = process.env.NODE_ENV !== "production";
+const mediaBaseUrl = process.env.MEDIA_BASE_URL?.trim();
+let mediaOrigin = "";
+if (mediaBaseUrl && !mediaBaseUrl.startsWith("/")) {
+  const mediaUrl = new URL(mediaBaseUrl);
+  if (!isDev && mediaUrl.protocol !== "https:") {
+    throw new Error("MEDIA_BASE_URL must use HTTPS in production");
+  }
+  mediaOrigin = mediaUrl.origin;
+}
 
 // Nonce-based CSP is incompatible with PPR/Cache Components, so we use a header policy with
 // 'unsafe-inline' for Next.js's inline bootstrap and allowlist Mono Connect for bank linking.
@@ -18,7 +27,7 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://connect.mono.co ${CAPTCHA} ${ADS_SCRIPT}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://connect.mono.co https://*.mono.co https://*.blob.vercel-storage.com ${ADS_IMG}`,
+  `img-src 'self' data: blob: https://connect.mono.co https://*.mono.co https://*.blob.vercel-storage.com${mediaOrigin ? ` ${mediaOrigin}` : ""} ${ADS_IMG}`,
   "font-src 'self' data:",
   `connect-src 'self'${isDev ? " ws: wss:" : ""} https://connect.mono.co https://*.mono.co https://api.withmono.com ${CAPTCHA} ${ADS_CONNECT}`,
   `frame-src 'self' https://connect.mono.co https://link.mono.co ${CAPTCHA} https://www.facebook.com https://td.doubleclick.net`,

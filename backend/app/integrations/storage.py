@@ -83,7 +83,11 @@ class S3Storage:  # pragma: no cover - requires cloud credentials
         import boto3
 
         self.bucket = settings.s3_bucket
-        self.client = boto3.client("s3", endpoint_url=settings.s3_endpoint_url)
+        self.private_bucket = settings.s3_private_bucket
+        if not self.bucket or not self.private_bucket:
+            raise RuntimeError("S3_BUCKET and S3_PRIVATE_BUCKET are required for S3 storage")
+        self.client = boto3.client("s3", endpoint_url=settings.s3_endpoint_url or None,
+                                   region_name=settings.aws_default_region)
 
     def put(self, key, data, content_type):
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type,
@@ -91,8 +95,8 @@ class S3Storage:  # pragma: no cover - requires cloud credentials
         return f"{settings.media_base_url.rstrip('/')}/{key}"
 
     def put_private(self, key, data, content_type):
-        self.client.put_object(Bucket=self.bucket, Key=f"private/{key}", Body=data, ContentType=content_type,
-                               ServerSideEncryption="AES256")
+        self.client.put_object(Bucket=self.private_bucket, Key=f"private/{key}", Body=data,
+                               ContentType=content_type)
         return f"private/{key}"
 
     def delete(self, key):

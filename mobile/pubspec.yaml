@@ -1,0 +1,43 @@
+name: goods_ng_mobile
+description: "Goods.ng mobile marketplace for iOS and Android."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  cached_network_image: ^3.4.1
+  cookie_jar: ^4.0.9
+  dio: ^5.9.0
+  dio_cookie_manager: ^3.2.0
+  flutter_secure_storage: ^9.2.4
+  image_picker: ^1.2.0
+  intl: ^0.20.2
+  path_provider: ^2.1.5
+  provider: ^6.1.5
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon-1024.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#18251D"
+  adaptive_icon_foreground: assets/icon-maskable.png
