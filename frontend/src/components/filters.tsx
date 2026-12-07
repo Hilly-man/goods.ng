@@ -11,7 +11,7 @@ import { Button } from "./ui";
 import { useLocations } from "./state-city-select";
 
 const FILTER_PARAMS = ["state", "city", "min_price", "max_price", "condition", "brand", "verified", "premium", "negotiable",
-  "bnpl", "protected", "with_photos", "posted_within"];
+  "bnpl", "protected", "with_photos", "on_sale", "posted_within"];
 
 const ads = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "ad" : "ads"}`;
 
@@ -223,6 +223,7 @@ function FilterBody({ facets }: { facets: Facets }) {
       </Section>
 
       <Section title="Deals & payment">
+        {flagRow("on_sale", "on_sale", "Price slashed")}
         {flagRow("protected", "protected", "Protected Checkout")}
         {flagRow("bnpl", "bnpl", "Goods Flex (pay small-small)")}
         {flagRow("negotiable", "negotiable", "Negotiable price")}

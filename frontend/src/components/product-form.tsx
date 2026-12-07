@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ImagePlus, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { http, errorMessage, ApiError } from "@/lib/api";
-import { CONDITION_LABEL, toMoneyString } from "@/lib/format";
+import { CONDITION_LABEL, discountPercent, naira, toMoneyString } from "@/lib/format";
 import { StateCitySelect } from "./state-city-select";
 import type { Category, DeliveryOption, SellerProductDetail } from "@/lib/types";
 import { Alert, Button, Checkbox, Input, Select, Textarea, useToast } from "./ui";
@@ -24,7 +24,8 @@ export function ProductForm({ existing }: { existing?: SellerProductDetail }) {
   const [f, setF] = useState({
     title: existing?.title ?? "", description: existing?.description ?? "", category_id: existing?.subcategory?.id ?? existing?.category.id ?? "",
     brand: existing?.brand ?? "", model: existing?.model ?? "", condition: existing?.condition ?? "brand_new",
-    price: existing ? Number(existing.price).toLocaleString() : "", negotiable: existing?.negotiable ?? true, quantity: String(existing?.quantity ?? 1),
+    price: existing ? Number(existing.price).toLocaleString() : "",
+    compare_at_price: existing?.compare_at_price ? Number(existing.compare_at_price).toLocaleString() : "", negotiable: existing?.negotiable ?? true, quantity: String(existing?.quantity ?? 1),
     state: existing?.state ?? "", city: existing?.city ?? "", protected_checkout_enabled: existing?.protected_checkout_enabled ?? true, bnpl_enabled: existing?.bnpl_enabled ?? false,
   });
   const [delivery, setDelivery] = useState<DeliveryOption[]>(existing?.delivery_options ?? [{ type: "pickup", label: "Pickup from my location", fee: "0", eta_days: 0 }]);
@@ -41,6 +42,10 @@ export function ProductForm({ existing }: { existing?: SellerProductDetail }) {
 
   useEffect(() => { http.get<Category[]>("/categories").then(setCats); }, []);
   const rootCat = cats.find((c) => c.id === root);
+  // Price slash: live preview of the saving, and on edits an offer to show the previous price as the old one.
+  const newPrice = toMoneyString(f.price);
+  const slashPct = discountPercent(newPrice, toMoneyString(f.compare_at_price));
+  const suggestWas = !!existing && !f.compare_at_price.trim() && !!discountPercent(newPrice, existing.price);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
   function addFiles(list: FileList | null) {
@@ -76,13 +81,16 @@ export function ProductForm({ existing }: { existing?: SellerProductDetail }) {
     setErr(null); setErrs({});
     const price = toMoneyString(f.price);
     if (!price) return setErrs({ price: "Enter a valid price" });
+    const was = f.compare_at_price.trim() ? toMoneyString(f.compare_at_price) : null;
+    if (f.compare_at_price.trim() && !was) return setErrs({ compare_at_price: "Enter a valid old price, or leave it empty" });
+    if (was && !discountPercent(price, was)) return setErrs({ compare_at_price: "The old price must be higher than the price" });
     if (!root) return setErrs({ category_id: "Choose a category" });
     if (!f.category_id) return setErrs({ subcategory: "Choose a subcategory" });
     if (!f.state) return setErrs({ state: "Select a state" });
     if (!f.city) return setErrs({ city: "Select a city / area" });
     if (f.bnpl_enabled && !flexAck) return setErr("Accept the Goods Flex seller terms to enable instalments.");
     const body = {
-      ...f, price, quantity: Number(f.quantity || 0), brand: f.brand || null, model: f.model || null,
+      ...f, price, compare_at_price: was, quantity: Number(f.quantity || 0), brand: f.brand || null, model: f.model || null,
       bnpl_terms_accepted: f.bnpl_enabled && flexAck,
       delivery_options: delivery.map((d) => ({ ...d, fee: toMoneyString(String(d.fee)) ?? "0.00" })),
     };
@@ -187,6 +195,17 @@ export function ProductForm({ existing }: { existing?: SellerProductDetail }) {
         <Select label="Condition" value={f.condition} onChange={set("condition")}>{Object.entries(CONDITION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
         <Input label="Quantity in stock" type="number" min={0} value={f.quantity} onChange={set("quantity")} error={errs.quantity} />
         <Input label="Price (₦)" inputMode="numeric" required placeholder="1,500,000" value={f.price} onChange={set("price")} error={errs.price} />
+        <div>
+          <Input label="Old price (₦) — optional" inputMode="numeric" placeholder="Leave empty if not on sale" value={f.compare_at_price}
+            onChange={set("compare_at_price")} error={errs.compare_at_price}
+            hint={slashPct ? `Buyers see the old price crossed out: ${slashPct}% off.` : "Price slash: shown crossed out next to your price."} />
+          {suggestWas && (
+            <button type="button" className="mt-1 text-xs font-semibold text-brand-700 underline"
+              onClick={() => setF({ ...f, compare_at_price: Number(existing!.price).toLocaleString() })}>
+              Show {naira(existing!.price)} as the old price ({discountPercent(newPrice, existing!.price)}% off)
+            </button>
+          )}
+        </div>
         <div className="flex items-end pb-2.5"><Checkbox checked={f.negotiable} onChange={(e) => setF({ ...f, negotiable: e.target.checked })} label="Price is negotiable (accept offers)" /></div>
         <div className="sm:col-span-2"><Textarea label="Description" required rows={6} maxLength={8000} placeholder="Describe condition, specs, what's included, warranty…" value={f.description} onChange={set("description")} error={errs.description} hint="At least 20 characters." /></div>
         <StateCitySelect required state={f.state} city={f.city} errors={{ state: errs.state, city: errs.city }}

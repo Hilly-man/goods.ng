@@ -9,14 +9,14 @@ import { StateCitySelect } from "@/components/state-city-select";
 import { Alert, Button, Checkbox, Input, PageLoader, Select, Textarea, useToast } from "@/components/ui";
 import { http, errorMessage } from "@/lib/api";
 import { useAdminBase } from "@/lib/admin-area";
-import { CONDITION_LABEL, date, naira, toMoneyString } from "@/lib/format";
+import { CONDITION_LABEL, date, discountPercent, naira, toMoneyString } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { Category, DeliveryOption } from "@/lib/types";
 
 type Img = { id: string; url: string; thumb_url: string; width: number | null; height: number | null };
 type P = {
   id: string; title: string; slug: string; description: string; brand: string | null; model: string | null;
-  condition: string; price: string; quantity: number; negotiable: boolean; state: string; city: string;
+  condition: string; price: string; compare_at_price: string | null; quantity: number; negotiable: boolean; state: string; city: string;
   category: { id: string; name: string; slug: string };
   subcategory: { id: string; name: string; slug: string } | null;
   seller: { id: string; store_name: string; slug: string };
@@ -42,7 +42,8 @@ export default function Page() {
   const p = data;
   const form = f ?? {
     title: p.title, description: p.description, brand: p.brand ?? "", model: p.model ?? "",
-    condition: p.condition, price: Number(p.price).toLocaleString(), quantity: String(p.quantity),
+    condition: p.condition, price: Number(p.price).toLocaleString(),
+    compare_at_price: p.compare_at_price ? Number(p.compare_at_price).toLocaleString() : "", quantity: String(p.quantity),
     negotiable: p.negotiable, state: p.state, city: p.city,
     category_id: p.subcategory?.id ?? p.category.id,
   };
@@ -59,11 +60,15 @@ export default function Page() {
     setErr(null);
     const price = toMoneyString(String(form.price));
     if (!price) return setErr("Enter a valid price");
+    const wasRaw = String(form.compare_at_price).trim();
+    const was = wasRaw ? toMoneyString(wasRaw) : null;
+    if (wasRaw && !was) return setErr("Enter a valid old price, or leave it empty");
+    if (was && !discountPercent(price, was)) return setErr("The old price must be higher than the price");
     setBusy(true);
     try {
       const body = {
         title: form.title, description: form.description, brand: form.brand || null, model: form.model || null,
-        condition: form.condition, price, quantity: Number(form.quantity || 0), negotiable: form.negotiable,
+        condition: form.condition, price, compare_at_price: was, quantity: Number(form.quantity || 0), negotiable: form.negotiable,
         state: form.state, city: form.city, category_id: form.category_id,
         delivery_options: deliveryRows.map((d) => ({ ...d, fee: toMoneyString(String(d.fee)) ?? "0.00" })),
       };
@@ -149,6 +154,8 @@ export default function Page() {
                 {(rootCat?.children ?? []).map((ch) => <option key={ch.id} value={ch.id}>{ch.name}</option>)}
               </Select>
               <Input label="Price (₦)" inputMode="numeric" required value={String(form.price)} onChange={set("price")} />
+              <Input label="Old price (₦) — price slash" inputMode="numeric" placeholder="Empty = not on sale"
+                value={String(form.compare_at_price)} onChange={set("compare_at_price")} />
               <Input label="Quantity" type="number" min={0} value={String(form.quantity)} onChange={set("quantity")} />
               <Input label="Brand" value={String(form.brand)} onChange={set("brand")} />
               <Input label="Model" value={String(form.model)} onChange={set("model")} />
