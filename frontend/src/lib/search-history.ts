@@ -66,6 +66,9 @@ export function rememberViewedProduct(product: ProductCard) {
     slug: product.slug,
     title: product.title,
     price: product.price,
+    // Price slash: older saved cards won't have these, so default to "no discount".
+    compare_at_price: product.compare_at_price ?? null,
+    discount_percent: product.discount_percent ?? null,
     currency: product.currency,
     negotiable: product.negotiable,
     condition: product.condition,

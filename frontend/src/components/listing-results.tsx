@@ -10,7 +10,7 @@ import { Filters, ResultsToolbar } from "./filters";
 export type SP = Record<string, string | string[] | undefined>;
 
 const KEYS = ["q", "state", "city", "min_price", "max_price", "condition", "brand", "verified", "premium", "negotiable",
-  "bnpl", "protected", "with_photos", "posted_within", "sort"];
+  "bnpl", "protected", "with_photos", "on_sale", "posted_within", "sort"];
 
 // Search and category pages intentionally show every matching listing (no pagination). The API caps
 // page_size at 100, so fetch the remaining pages in parallel and de-duplicate blended sponsored ads.

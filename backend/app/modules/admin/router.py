@@ -351,7 +351,8 @@ def sellers(db: DB, q: str | None = None, params: PageParams = Depends(), admin:
 
     def row(s):
         out = {"id": str(s.id), "store_name": s.store_name, "slug": s.slug, "verification_level": s.verification_level,
-               "is_suspended": s.is_suspended, "rating_avg": f"{s.rating_avg:.2f}", "rating_count": s.rating_count,
+               "is_suspended": s.is_suspended, "suspended_for_fraud": s.suspended_for_fraud,
+               "rating_avg": f"{s.rating_avg:.2f}", "rating_count": s.rating_count,
                "completed_sales": s.completed_sales, "owner_email": s.user.email, "created_at": s.created_at}
         if include_money:
             summary = wallet.summary(db, s)
@@ -442,6 +443,8 @@ def admin_seller_detail(seller_id: uuid.UUID, db: DB, admin: User = perm(P.SELLE
 class SuspendIn(BaseModel):
     suspended: bool
     reason: str = Field(min_length=3, max_length=300)
+    # Suspending for fraud also freezes payouts and blocks the seller's ID from any new seller account.
+    fraud: bool = False
 
 
 @router.post("/sellers/{seller_id}/suspend")
@@ -451,11 +454,17 @@ def suspend_seller(seller_id: uuid.UUID, data: SuspendIn, request: Request, db: 
     if not s:
         raise NotFound("Seller not found")
     s.is_suspended = data.suspended
+    if data.suspended and data.fraud:
+        s.suspended_for_fraud = True
+        s.payouts_frozen = True
+    elif not data.suspended:
+        s.suspended_for_fraud = False
     audit(db, admin, "seller.suspend" if data.suspended else "seller.unsuspend", "seller", s.id, data.model_dump(),
           client_ip(request))
     db.commit()
     cache.invalidate("feed:")
-    return {"id": str(s.id), "is_suspended": s.is_suspended}
+    return {"id": str(s.id), "is_suspended": s.is_suspended, "suspended_for_fraud": s.suspended_for_fraud,
+            "payouts_frozen": s.payouts_frozen}
 
 
 @router.get("/verifications")
@@ -466,8 +475,14 @@ def verifications(db: DB, status: VerificationStatus = VerificationStatus.PENDIN
 
     def m(v: SellerVerification):
         s = db.get(SellerProfile, v.seller_id)
+        # Other seller accounts that submitted the same ID number: a strong sign of a duplicate or stolen ID.
+        same_id = db.scalar(select(func.count(func.distinct(SellerVerification.seller_id))).where(
+            SellerVerification.document_number_hash == v.document_number_hash,
+            SellerVerification.seller_id != s.id)) if v.document_number_hash else 0
         return {"id": str(v.id), "seller": {"id": str(s.id), "store_name": s.store_name, "slug": s.slug,
-                                            "current_level": s.verification_level},
+                                            "current_level": s.verification_level, "seller_type": s.seller_type,
+                                            "account_name": s.user.full_name},
+                "id_used_by_other_sellers": same_id or 0, "consented_at": v.consented_at,
                 "level_requested": v.level_requested, "document_type": v.document_type,
                 "document_number": f"••••{v.document_number_last4}", "business_name": v.business_name,
                 "status": v.status, "created_at": v.created_at, "review_notes": v.review_notes}
@@ -499,6 +514,17 @@ def decide_verification(verification_id: uuid.UUID, data: VerifyDecisionIn, requ
     if not v or v.status != VerificationStatus.PENDING:
         raise NotFound("Pending verification not found")
     s = db.get(SellerProfile, v.seller_id)
+    if data.approve and v.level_requested == VerificationLevel.BUSINESS:
+        if s.verification_level not in (VerificationLevel.IDENTITY, VerificationLevel.BUSINESS):
+            # Business verification is only granted on top of an approved personal (identity) verification.
+            raise AppError("Approve the owner's personal verification before their business verification",
+                           code="identity_required")
+        if s.seller_type != "business":
+            raise AppError("This seller is registered as an individual, not a business", code="business_account_required")
+    if data.approve and v.level_requested == VerificationLevel.IDENTITY and v.document_number_hash:
+        from app.modules.sellers.trust import check_identity_document
+
+        check_identity_document(db, s, v.document_number_hash)
     v.status = VerificationStatus.APPROVED if data.approve else VerificationStatus.REJECTED
     v.reviewed_by_id, v.reviewed_at, v.review_notes = admin.id, utcnow(), clean_text(data.notes)
     if data.approve:
@@ -536,6 +562,7 @@ def _admin_product_out(db: DB, p: Product) -> dict:
     return {
         "id": str(p.id), "title": p.title, "slug": p.slug, "description": p.description,
         "brand": p.brand, "model": p.model, "condition": p.condition, "price": f"{p.price:.2f}",
+        "compare_at_price": f"{p.compare_at_price:.2f}" if p.compare_at_price is not None else None,
         "currency": p.currency, "quantity": p.quantity, "negotiable": p.negotiable,
         "state": p.state, "city": p.city,
         "category": {"id": str(p.category_id), "name": p.category.name if p.category else None,
@@ -572,6 +599,7 @@ class AdminProductUpdate(BaseModel):
     model: str | None = Field(None, max_length=80)
     condition: ProductCondition | None = None
     price: Decimal | None = Field(None, gt=0, le=Decimal("10000000000"), decimal_places=2)
+    compare_at_price: Decimal | None = Field(None, gt=0, le=Decimal("10000000000"), decimal_places=2)
     quantity: int | None = Field(None, ge=0, le=100_000)
     negotiable: bool | None = None
     state: str | None = None
@@ -593,6 +621,7 @@ def admin_edit_product(product_id: uuid.UUID, data: AdminProductUpdate, request:
     if not p:
         raise NotFound("Listing not found")
     values = data.model_dump(exclude_unset=True)
+    product_service.resolve_price_slash(p, values)
     if values.get("category_id"):
         cat_id, sub_id = product_service._resolve_category(db, values.pop("category_id"))
         p.category_id, p.subcategory_id = cat_id, sub_id

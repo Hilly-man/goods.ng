@@ -33,6 +33,9 @@ class SellerProfile(UUIDPk, Timestamps, Base):
     verification_level: Mapped[VerificationLevel] = mapped_column(
         StrEnum(VerificationLevel), default=VerificationLevel.UNVERIFIED, index=True
     )
+    # "individual": a person selling their own items (personal ID verification only).
+    # "business": a registered business (personal verification of the owner first, then CAC).
+    seller_type: Mapped[str] = mapped_column(String(20), default="individual", server_default="individual")
     # Denormalised; recomputed from reviews by the review service only.
     rating_avg: Mapped[Decimal] = mapped_column(Numeric(3, 2), default=Decimal("0"))
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -40,6 +43,8 @@ class SellerProfile(UUIDPk, Timestamps, Base):
     is_suspended: Mapped[bool] = mapped_column(Boolean, default=False)
     # Set when a buyer raises a post-delivery complaint; blocks new payout requests until resolved.
     payouts_frozen: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Set when an admin suspends a seller for fraud; their IDs are then blocked from new accounts.
+    suspended_for_fraud: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     user = relationship("User", back_populates="seller_profile")
     subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="seller")
@@ -56,6 +61,11 @@ class SellerVerification(UUIDPk, Timestamps, Base):
     # Encrypted at rest (Fernet). Only a masked form is ever returned through the API.
     document_number_enc: Mapped[str] = mapped_column(Text)
     document_number_last4: Mapped[str] = mapped_column(String(4))
+    # Keyed hash of the number, so one ID can't back several seller accounts (see sellers/trust.py).
+    document_number_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    # When the seller confirmed the document is their own and accepted that it may be shared with
+    # law enforcement in a fraud investigation.
+    consented_at: Mapped[datetime | None]
     document_file_key: Mapped[str | None] = mapped_column(String(500))  # private storage key
     business_name: Mapped[str | None] = mapped_column(String(200))
     status: Mapped[VerificationStatus] = mapped_column(

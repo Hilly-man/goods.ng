@@ -29,7 +29,7 @@ def _subscribe(s, plan="premium_monthly"):
 def test_subscription_payment_activates_premium(client, make_seller, make_product):
     s = make_seller()
     sub = _subscribe(s)
-    assert sub["amount"] == "15000.00"
+    assert sub["amount"] == "18999.00"
     assert s.get("/sellers/me").json()["is_premium"] is False  # not before verified payment
     simulate_payment(s, sub["payment_reference"])
     me = s.get("/sellers/me").json()

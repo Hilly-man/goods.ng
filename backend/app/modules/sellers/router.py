@@ -12,7 +12,7 @@ from app.core.cache import check_rate_limit
 from app.core.config import settings
 from app.core.deps import DB, CurrentSeller, CurrentUser, OptionalUser, client_ip
 from app.core.errors import AppError, Conflict, Forbidden, NotFound
-from app.core.security import clean_text, encrypt_field
+from app.core.security import clean_text, encrypt_field, lookup_hash
 from app.core.time import utcnow
 from app.integrations.storage import store_image, store_private_document
 from app.models import (
@@ -39,6 +39,7 @@ from app.modules.common import Page, PageParams
 from app.modules.locations import canonical_city
 from app.modules.products import service as products
 from app.modules.products.schemas import NG_STATES, ProductCard
+from app.modules.sellers import trust
 from app.modules.subscriptions.premium import active_subscription, is_premium
 
 router = APIRouter(tags=["sellers"])
@@ -51,7 +52,12 @@ DIRECT_CONTACT_WARNING = (
 )
 
 
+SellerType = Literal["individual", "business"]
+
+
 class SellerCreate(BaseModel):
+    # Individuals sell their own items; businesses are registered companies (CAC). Individual is the default.
+    seller_type: SellerType = "individual"
     store_name: str = Field(min_length=2, max_length=120)
     description: str | None = Field(None, max_length=2000)
     state: str
@@ -73,6 +79,7 @@ class SellerCreate(BaseModel):
 
 
 class SellerUpdate(BaseModel):
+    seller_type: SellerType | None = None
     store_name: str | None = Field(None, min_length=2, max_length=120)
     description: str | None = Field(None, max_length=2000)
     state: str | None = None
@@ -98,7 +105,8 @@ def seller_private_out(db, s: SellerProfile) -> dict:
         "logo_url": s.logo_url, "banner_url": s.banner_url, "business_phone": s.business_phone,
         "whatsapp_number": s.whatsapp_number, "whatsapp_enabled": s.whatsapp_enabled, "phone_enabled": s.phone_enabled,
         "state": s.state, "city": s.city, "address": s.address, "business_hours": s.business_hours,
-        "website": s.website, "verification_level": s.verification_level, "rating_avg": str(s.rating_avg),
+        "website": s.website, "verification_level": s.verification_level, "seller_type": s.seller_type,
+        "rating_avg": str(s.rating_avg),
         "rating_count": s.rating_count, "completed_sales": s.completed_sales, "is_suspended": s.is_suspended,
         "is_premium": sub is not None,
         "subscription": {"plan": sub.plan.name, "plan_code": sub.plan.code,
@@ -128,6 +136,7 @@ def become_seller(data: SellerCreate, user: CurrentUser, db: DB):
     ensure_customer(user)
     if db.scalars(select(SellerProfile).where(SellerProfile.user_id == user.id)).first():
         raise Conflict("You already have a seller profile")
+    trust.check_store_name(db, data.store_name)
     base = slugify(data.store_name)[:120] or "store"
     slug = base
     if db.scalars(select(SellerProfile).where(SellerProfile.slug == slug)).first():
@@ -135,7 +144,7 @@ def become_seller(data: SellerCreate, user: CurrentUser, db: DB):
     s = SellerProfile(
         user_id=user.id, store_name=clean_text(data.store_name), slug=slug, description=clean_text(data.description),
         state=data.state, city=canonical_city(db, data.state, clean_text(data.city)), address=clean_text(data.address),
-        business_phone=data.business_phone or user.phone,
+        business_phone=data.business_phone or user.phone, seller_type=data.seller_type,
         verification_level=VerificationLevel.PHONE if user.phone_verified else VerificationLevel.UNVERIFIED,
     )
     db.add(s)
@@ -159,6 +168,22 @@ def update_seller(data: SellerUpdate, seller: CurrentSeller, db: DB):
                         details={"fields": wants_premium})
     if values.get("state") and values["state"] not in NG_STATES:
         raise AppError("Select a valid Nigerian state")
+    if values.get("seller_type") is None:
+        values.pop("seller_type", None)
+    elif values["seller_type"] == "individual" and seller.seller_type == "business":
+        if seller.verification_level == VerificationLevel.BUSINESS:
+            raise AppError("A business-verified seller can't switch to an individual account — contact support",
+                           code="business_verified_locked")
+        if db.scalars(select(SellerVerification).where(
+                SellerVerification.seller_id == seller.id, SellerVerification.status == VerificationStatus.PENDING,
+                SellerVerification.level_requested == VerificationLevel.BUSINESS)).first():
+            raise AppError("Your business verification is under review — wait for the decision before switching",
+                           code="business_verification_pending")
+    if values.get("store_name") and values["store_name"] != seller.store_name:
+        if seller.verification_level == VerificationLevel.BUSINESS:
+            raise AppError("Your store name matches your verified business registration and can't be changed here "
+                           "— contact support", code="store_name_locked")
+        trust.check_store_name(db, values["store_name"], seller_id=seller.id)
     if values.get("whatsapp_enabled") and not (values.get("whatsapp_number") or seller.whatsapp_number):
         raise AppError("Add a WhatsApp number first")
     if values.get("phone_enabled") and not (values.get("business_phone") or seller.business_phone):
@@ -189,6 +214,8 @@ async def upload_banner(seller: CurrentSeller, db: DB, file: UploadFile = File(.
 
 # ---------------- verification ----------------
 DOC_TYPES = {"nin", "bvn", "drivers_licence", "intl_passport", "voters_card", "cac"}
+# Personal (identity) verification must be approved before business verification can be requested or approved.
+PERSONALLY_VERIFIED = trust.PERSONALLY_VERIFIED
 
 
 @router.post("/sellers/me/verification", status_code=201)
@@ -200,6 +227,7 @@ async def submit_verification(
     document_type: str = Form(...),
     document_number: str = Form(..., min_length=5, max_length=40),
     business_name: str | None = Form(None, max_length=200),
+    consent: bool = Form(False),
     file: UploadFile = File(...),
 ):
     check_rate_limit(f"kyc:submit:{seller.id}", 10, 86400)
@@ -207,16 +235,33 @@ async def submit_verification(
         raise AppError("Unsupported document type")
     if level == "business_verified" and document_type != "cac":
         raise AppError("Business verification requires a CAC registration document")
+    if level == "identity_verified" and document_type == "cac":
+        raise AppError("Personal verification needs a personal ID (NIN, passport, driver's licence or voter's card)",
+                       code="personal_id_required")
+    if level == "business_verified" and seller.seller_type != "business":
+        raise AppError("Business verification is for registered businesses. Switch your seller account to "
+                       "Business first — individual sellers only need personal verification",
+                       code="business_account_required")
+    if level == "business_verified" and seller.verification_level not in PERSONALLY_VERIFIED:
+        # A business owner verifies themselves first, then the business.
+        raise AppError("Complete personal verification before verifying your business", code="identity_required")
     if not user.phone_verified:
         raise AppError("Verify your phone number before submitting identity documents", code="phone_unverified")
+    if not consent:
+        raise AppError("Confirm this document is your own and that you accept how we use it to prevent fraud",
+                       code="consent_required")
     if db.scalars(select(SellerVerification).where(SellerVerification.seller_id == seller.id,
                                                    SellerVerification.status == VerificationStatus.PENDING)).first():
         raise Conflict("You already have a verification request under review")
     number = "".join(ch for ch in document_number if ch.isalnum())
+    doc_hash = lookup_hash(document_type, number)
+    if document_type != "cac":
+        trust.check_identity_document(db, seller, doc_hash)
     key = store_private_document(await file.read(), f"kyc/{seller.id}")
     v = SellerVerification(seller_id=seller.id, level_requested=VerificationLevel(level), document_type=document_type,
                            document_number_enc=encrypt_field(number), document_number_last4=number[-4:],
-                           document_file_key=key, business_name=clean_text(business_name))
+                           document_file_key=key, business_name=clean_text(business_name),
+                           document_number_hash=doc_hash, consented_at=utcnow())
     db.add(v)
     db.commit()
     return {"id": str(v.id), "status": v.status, "level_requested": v.level_requested}
@@ -352,6 +397,9 @@ def contact_seller(seller_id: uuid.UUID, data: ContactIn, request: Request, db: 
         raise NotFound("Seller not found")
     if not data.acknowledged_warning:
         raise AppError(DIRECT_CONTACT_WARNING, code="warning_not_acknowledged")
+    if not trust.contact_visible(s):
+        raise Forbidden("This seller hasn't verified their ID yet, so their contact details are hidden. "
+                        "Use in-app chat and Protected Checkout instead.", code="seller_not_verified")
     if not is_premium(db, s.id):
         raise Forbidden("Direct contact is not available for this seller. Use in-app chat instead.",
                         code="direct_contact_unavailable")

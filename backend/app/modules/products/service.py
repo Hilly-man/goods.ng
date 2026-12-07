@@ -2,6 +2,7 @@ import hashlib
 import re
 import uuid
 from datetime import timedelta
+from decimal import ROUND_FLOOR, Decimal
 
 from slugify import slugify
 from sqlalchemy import Float, and_, case, desc, func, or_, select, type_coerce, update
@@ -139,14 +140,59 @@ def suggest_titles(*, brand: str | None = None, model: str | None = None,
     return out
 
 
+# ---------------- price slash ----------------
+MAX_DISCOUNT_PERCENT = 90
+
+
+def discount_percent(price: Decimal, compare_at: Decimal | None) -> int | None:
+    """Whole-percent saving, rounded down so a slash is never overstated; None when not discounted."""
+    if compare_at is None or compare_at <= price:
+        return None
+    pct = int(((compare_at - price) * 100 / compare_at).to_integral_value(rounding=ROUND_FLOOR))
+    return pct or None
+
+
+def check_compare_at(price: Decimal, compare_at: Decimal | None) -> None:
+    if compare_at is None:
+        return
+    if compare_at <= price:
+        raise AppError("The old price must be higher than the current price", code="invalid_compare_at_price")
+    pct = discount_percent(price, compare_at)
+    if pct is None:
+        raise AppError("A price slash must take at least 1% off", code="invalid_compare_at_price")
+    if pct > MAX_DISCOUNT_PERCENT:
+        raise AppError(f"A price slash can take at most {MAX_DISCOUNT_PERCENT}% off", code="invalid_compare_at_price")
+
+
+def resolve_price_slash(p: Product, values: dict) -> None:
+    """Validate an edit's price/compare-at pair in place. Used by seller and admin edits.
+
+    An explicit compare_at_price (null clears it) is checked against the resulting price. A price edit
+    without one keeps the existing slash only while the new price is still below it.
+    """
+    price = values.get("price", p.price)
+    if "compare_at_price" in values:
+        check_compare_at(price, values["compare_at_price"])
+    elif "price" in values and p.compare_at_price is not None:
+        keep = discount_percent(price, p.compare_at_price)
+        if keep is None or keep > MAX_DISCOUNT_PERCENT:
+            values["compare_at_price"] = None
+
+
 # ---------------- serialisation ----------------
+def _id_verified(s: SellerProfile) -> bool:
+    return s.verification_level in (VerificationLevel.IDENTITY, VerificationLevel.BUSINESS)
+
+
 def seller_card(s: SellerProfile, premium: bool) -> SellerCard:
     return SellerCard(
         id=s.id, store_name=s.store_name, slug=s.slug, logo_url=s.logo_url, verification_level=s.verification_level,
+        seller_type=s.seller_type,
         is_premium=premium, rating_avg=s.rating_avg, rating_count=s.rating_count, state=s.state, city=s.city,
         member_since=s.created_at, completed_sales=s.completed_sales,
-        whatsapp_available=premium and s.whatsapp_enabled and bool(s.whatsapp_number),
-        phone_available=premium and s.phone_enabled and bool(s.business_phone),
+        # Contact details are only offered for ID-verified sellers (see sellers/trust.py).
+        whatsapp_available=premium and _id_verified(s) and s.whatsapp_enabled and bool(s.whatsapp_number),
+        phone_available=premium and _id_verified(s) and s.phone_enabled and bool(s.business_phone),
     )
 
 
@@ -154,6 +200,7 @@ def _card_kwargs(p: Product, premium: bool, fav: bool) -> dict:
     first = p.images[0] if p.images else None
     return dict(
         id=p.id, slug=p.slug, title=p.title, price=p.price, currency=p.currency, negotiable=p.negotiable,
+        **_slash(p),
         condition=p.condition, state=p.state, city=p.city, thumb_url=first.thumb_url if first else None,
         image_count=len(p.images), is_featured=_featured_now(p), promoted_tier=_promotion_tier_now(p),
         created_at=p.created_at,
@@ -165,6 +212,11 @@ def _card_kwargs(p: Product, premium: bool, fav: bool) -> dict:
         image_width=first.width if first else None, image_height=first.height if first else None,
         snippet=_snippet(p.description),
     )
+
+
+def _slash(p: Product) -> dict:
+    pct = discount_percent(p.price, p.compare_at_price)
+    return {"compare_at_price": p.compare_at_price if pct else None, "discount_percent": pct}
 
 
 def _snippet(text: str | None, limit: int = 110) -> str | None:
@@ -250,8 +302,8 @@ VALID_SORTS = {"relevance", "newest", "price_asc", "price_desc"}
 
 
 FILTER_KEYS = ("q", "category", "state", "city", "min_price", "max_price", "conditions", "brand", "verified_only",
-               "premium_only", "negotiable", "bnpl", "protected", "with_photos", "posted_within", "seller_id")
-FLAG_KEYS = ("verified_only", "premium_only", "negotiable", "bnpl", "protected", "with_photos")
+               "premium_only", "negotiable", "bnpl", "protected", "with_photos", "on_sale", "posted_within", "seller_id")
+FLAG_KEYS = ("verified_only", "premium_only", "negotiable", "bnpl", "protected", "with_photos", "on_sale")
 
 
 def _verified_expr():
@@ -281,6 +333,7 @@ def flag_expr(key: str):
         "bnpl": bnpl_expr,
         "protected": Product.protected_checkout_enabled.is_(True),
         "with_photos": Product.images.any(),
+        "on_sale": Product.compare_at_price > Product.price,
     }[key]
 
 
@@ -492,14 +545,18 @@ def create_product(db: Session, seller: SellerProfile, data: ProductIn) -> Produ
         from app.modules.bnpl.policy import assert_seller_eligible
 
         assert_seller_eligible(seller)
+    check_compare_at(data.price, data.compare_at_price)
     cat_id, sub_id = _resolve_category(db, data.category_id)
     city = canonical_city(db, data.state, clean_text(data.city))
+    from app.modules.sellers import trust
+
+    trust.require_can_list(seller)  # phone must be verified
     status = ProductStatus.PENDING_REVIEW if _moderation_required(db) else ProductStatus.ACTIVE
     p = Product(
         seller_id=seller.id, category_id=cat_id, subcategory_id=sub_id, title=clean_text(data.title),
         slug=_unique_slug(db, data.title), description=clean_text(data.description), brand=clean_text(data.brand),
-        model=clean_text(data.model), condition=data.condition, price=data.price, negotiable=data.negotiable,
-        quantity=data.quantity, state=data.state, city=city,
+        model=clean_text(data.model), condition=data.condition, price=data.price,
+        compare_at_price=data.compare_at_price, negotiable=data.negotiable, quantity=data.quantity, state=data.state, city=city,
         delivery_options=[o.model_dump(mode="json") for o in data.delivery_options],
         protected_checkout_enabled=data.protected_checkout_enabled, bnpl_enabled=data.bnpl_enabled, status=status,
         bnpl_terms_version=BNPL_SELLER_TERMS_VERSION if data.bnpl_enabled else None,
@@ -537,6 +594,7 @@ def update_product(db: Session, seller: SellerProfile, product_id, data: Product
             raise AppError("Accept the Goods Flex seller terms to enable instalments", code="bnpl_terms_required")
         if enabling and accepted:
             p.bnpl_terms_version, p.bnpl_terms_accepted_at = BNPL_SELLER_TERMS_VERSION, utcnow()
+    resolve_price_slash(p, values)
     if "category_id" in values:
         p.category_id, p.subcategory_id = _resolve_category(db, values.pop("category_id"))
     for k in ("title", "description", "brand", "model", "city"):
@@ -559,6 +617,10 @@ def set_status(db: Session, seller: SellerProfile, product_id, status: str) -> P
     p = get_owned(db, seller, product_id)
     if p.status in (ProductStatus.REJECTED, ProductStatus.PENDING_REVIEW) and status == "active":
         raise AppError("This listing is awaiting moderation", code="moderation")
+    if status == "active" and p.status != ProductStatus.ACTIVE:
+        from app.modules.sellers import trust
+
+        trust.require_can_list(seller)  # phone must be verified
     p.status = ProductStatus(status)
     if status == "active" and not p.published_at:
         p.published_at = utcnow()
