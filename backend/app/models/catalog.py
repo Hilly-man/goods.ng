@@ -69,6 +69,8 @@ class Product(UUIDPk, Timestamps, SoftDelete, Base):
     model: Mapped[str | None] = mapped_column(String(80))
     condition: Mapped[ProductCondition] = mapped_column(StrEnum(ProductCondition))
     price: Mapped[Decimal]
+    # Price slash: the earlier "was" price, shown crossed out. Only meaningful while it is above `price`.
+    compare_at_price: Mapped[Decimal | None]
     currency: Mapped[str] = mapped_column(String(3), default="NGN")
     negotiable: Mapped[bool] = mapped_column(Boolean, default=True)
     quantity: Mapped[int] = mapped_column(Integer, default=1)

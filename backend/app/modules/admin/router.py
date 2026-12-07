@@ -536,6 +536,7 @@ def _admin_product_out(db: DB, p: Product) -> dict:
     return {
         "id": str(p.id), "title": p.title, "slug": p.slug, "description": p.description,
         "brand": p.brand, "model": p.model, "condition": p.condition, "price": f"{p.price:.2f}",
+        "compare_at_price": f"{p.compare_at_price:.2f}" if p.compare_at_price is not None else None,
         "currency": p.currency, "quantity": p.quantity, "negotiable": p.negotiable,
         "state": p.state, "city": p.city,
         "category": {"id": str(p.category_id), "name": p.category.name if p.category else None,
@@ -572,6 +573,7 @@ class AdminProductUpdate(BaseModel):
     model: str | None = Field(None, max_length=80)
     condition: ProductCondition | None = None
     price: Decimal | None = Field(None, gt=0, le=Decimal("10000000000"), decimal_places=2)
+    compare_at_price: Decimal | None = Field(None, gt=0, le=Decimal("10000000000"), decimal_places=2)
     quantity: int | None = Field(None, ge=0, le=100_000)
     negotiable: bool | None = None
     state: str | None = None
@@ -593,6 +595,7 @@ def admin_edit_product(product_id: uuid.UUID, data: AdminProductUpdate, request:
     if not p:
         raise NotFound("Listing not found")
     values = data.model_dump(exclude_unset=True)
+    product_service.resolve_price_slash(p, values)
     if values.get("category_id"):
         cat_id, sub_id = product_service._resolve_category(db, values.pop("category_id"))
         p.category_id, p.subcategory_id = cat_id, sub_id
