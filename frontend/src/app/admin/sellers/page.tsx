@@ -12,7 +12,7 @@ import { Badge, Button, useToast } from "@/components/ui";
 import { http, errorMessage } from "@/lib/api";
 import { titleCase } from "@/lib/format";
 
-type S = { id: string; store_name: string; slug: string; verification_level: string; is_suspended: boolean; rating_avg: string; rating_count: number; completed_sales: number; owner_email: string; created_at: string; wallet_available?: string; wallet_on_hold?: string };
+type S = { id: string; store_name: string; slug: string; verification_level: string; is_suspended: boolean; suspended_for_fraud?: boolean; rating_avg: string; rating_count: number; completed_sales: number; owner_email: string; created_at: string; wallet_available?: string; wallet_on_hold?: string };
 
 export default function Page() {
   const toast = useToast();
@@ -27,7 +27,7 @@ export default function Page() {
       { key: "v", label: "Verification", render: (s) => titleCase(s.verification_level) },
       { key: "r", label: "Rating", render: (s) => `${Number(s.rating_avg).toFixed(1)} (${s.rating_count})` },
       { key: "c", label: "Sales", render: (s) => s.completed_sales },
-      { key: "st", label: "Status", render: (s) => <Badge tone={s.is_suspended ? "bad" : "good"}>{s.is_suspended ? "Suspended" : "Active"}</Badge> },
+      { key: "st", label: "Status", render: (s) => <Badge tone={s.is_suspended ? "bad" : "good"}>{s.suspended_for_fraud ? "Suspended · fraud" : s.is_suspended ? "Suspended" : "Active"}</Badge> },
       ...(canSeeMoney ? [{ key: "w", label: "Wallet", render: (s: S) => <><b>{naira(s.wallet_available ?? "0")}</b>{Number(s.wallet_on_hold ?? 0) > 0 && <p className="text-xs text-amber-700">{naira(s.wallet_on_hold ?? "0")} on hold</p>}</> }] : []),
     ]} actions={(s, reload) => (<>
       <Button size="sm" variant="outline" onClick={async () => {
@@ -39,6 +39,10 @@ export default function Page() {
         const reason = await askReason(s.is_suspended ? `Reinstate ${s.store_name}?` : `Suspend ${s.store_name}?`, 3, { message: s.is_suspended ? "Their listings become visible again." : "Their listings are hidden and they can’t sell until reinstated.", confirmLabel: s.is_suspended ? "Reinstate" : "Suspend seller", tone: s.is_suspended ? "default" : "danger" }); if (!reason) return;
         try { await http.post(`/admin/sellers/${s.id}/suspend`, { suspended: !s.is_suspended, reason }); reload(); } catch (e) { toast(errorMessage(e), "bad"); }
       }}>{s.is_suspended ? "Reinstate" : "Suspend"}</Button>
+      {!s.is_suspended && <Button size="sm" variant="danger" onClick={async () => {
+        const reason = await askReason(`Suspend ${s.store_name} for fraud?`, 3, { message: "Hides their listings, freezes their payouts and blocks their ID from opening another seller account. Record what happened — this may be shared with law enforcement.", confirmLabel: "Suspend for fraud", tone: "danger" }); if (!reason) return;
+        try { await http.post(`/admin/sellers/${s.id}/suspend`, { suspended: true, fraud: true, reason }); toast("Suspended for fraud; payouts frozen"); reload(); } catch (e) { toast(errorMessage(e), "bad"); }
+      }}>Fraud</Button>}
     </>)} /></>
   );
 }

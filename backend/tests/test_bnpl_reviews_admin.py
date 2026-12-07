@@ -77,9 +77,9 @@ def test_verification_flow_with_encrypted_kyc(db, make_seller, make_admin):
     from app.models import SellerVerification
     from tests.conftest import png_bytes
 
-    s = make_seller()
+    s = make_seller(verified=False)
     r = s.post("/sellers/me/verification", data={"level": "identity_verified", "document_type": "nin",
-                                                 "document_number": "12345678901"},
+                                                 "document_number": "12345678901", "consent": "true"},
                files={"file": ("id.png", png_bytes(), "image/png")})
     assert r.status_code == 201, r.text
     v = db.query(SellerVerification).one()

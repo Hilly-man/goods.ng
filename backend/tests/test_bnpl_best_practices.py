@@ -62,7 +62,7 @@ def test_down_payment_and_settlement_are_booked_once(make_user, make_seller, mak
 
 # ---------------- seller KYC gate ----------------
 def test_flex_requires_verified_seller_with_track_record(monkeypatch, make_seller, make_product):
-    seller = make_seller()
+    seller = make_seller(verified=False)
     base = make_product(seller)  # created while the gate is disabled for the general test suite
     monkeypatch.setattr(settings, "bnpl_seller_gate_enabled", True)
     r = seller.post("/seller/products", {

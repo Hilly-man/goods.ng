@@ -18,7 +18,8 @@ from app.models.enums import PaymentPurpose, ProductStatus, PromotionStatus, Ver
 from app.modules.ledger import service as ledger
 from app.modules.notifications.service import notify
 from app.modules.payments import service as payments
-from app.modules.promotions.packages import get_package
+from app.modules.promotions.packages import get_package, offer_for
+from app.modules.subscriptions.premium import featured_credits
 
 
 def create(db: Session, seller: SellerProfile, user: User, product_id, package_code: str) -> dict:
@@ -30,6 +31,16 @@ def create(db: Session, seller: SellerProfile, user: User, product_id, package_c
         raise NotFound("Listing not found")
     if p.status != ProductStatus.ACTIVE:
         raise AppError("Only live listings can be promoted", code="listing_not_live", status_code=400)
+    credits = featured_credits(db, seller.id)
+    if credits["remaining"]:
+        # Credits first: a Premium seller with free features left must not pay for what the plan includes.
+        n = credits["remaining"]
+        raise AppError(f"Your Premium plan still has {n} free featured listing{'' if n == 1 else 's'} — "
+                       "use those before paying for a promotion", code="use_featured_credit", status_code=409)
+    offer = offer_for(pkg, credits["premium"])
+    if offer is None:
+        raise AppError("Premium sellers get Boost Premium at member prices instead of TOP promos",
+                       code="package_not_offered", status_code=409)
     if pkg["tier"] == "premium":
         # Boost Premium buys sponsored slots, so it must meet the same quality bar as those slots.
         from app.modules.ads.service import MIN_DESCRIPTION, MIN_PHOTOS
@@ -54,14 +65,14 @@ def create(db: Session, seller: SellerProfile, user: User, product_id, package_c
                       notes=f"{pkg['name']} · {pkg['days']} days")
     db.add(promo)
     db.flush()
-    # The price always comes from the server-side package, never from the client.
-    pay = payments.create_payment(db, user=user, purpose=PaymentPurpose.PROMOTION, amount=pkg["price"],
+    # The price always comes from the server-side package (member price for Premium), never from the client.
+    pay = payments.create_payment(db, user=user, purpose=PaymentPurpose.PROMOTION, amount=offer["price"],
                                   callback_path="/seller/promotions/complete",
                                   metadata={"package": pkg["code"], "product_id": str(p.id)})
     promo.payment_id = pay.id
     db.commit()
     return {"promotion_id": str(promo.id), "payment_reference": pay.reference,
-            "authorization_url": pay.authorization_url, "amount": f"{pkg['price']:.2f}",
+            "authorization_url": pay.authorization_url, "amount": f"{offer['price']:.2f}",
             "days": pkg["days"], "package": pkg["code"]}
 
 

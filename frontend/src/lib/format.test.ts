@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { date, naira, safeNextForTest, toMoneyString } from "./format.test-helpers";
+import { date, discountPercent, naira, safeNextForTest, toMoneyString } from "./format.test-helpers";
 
 describe("naira", () => {
   it("groups thousands without float maths", () => {
@@ -37,5 +37,19 @@ describe("safeNext", () => {
     expect(safeNextForTest("//evil.com")).toBe("/");
     expect(safeNextForTest("https://evil.com")).toBe("/");
     expect(safeNextForTest(null)).toBe("/");
+  });
+});
+
+describe("discountPercent (price slash)", () => {
+  it("rounds down so a saving is never overstated, matching the API", () => {
+    expect(discountPercent("120000.00", "150000.00")).toBe(20);
+    expect(discountPercent("100000.00", "150000.00")).toBe(33);
+  });
+  it("is null when there is no real discount", () => {
+    expect(discountPercent("100000.00", "100000.00")).toBeNull();
+    expect(discountPercent("100000.00", "90000.00")).toBeNull();
+    expect(discountPercent("100000.00", "100500.00")).toBeNull(); // under 1%
+    expect(discountPercent("100000.00", null)).toBeNull();
+    expect(discountPercent(null, "100000.00")).toBeNull();
   });
 });

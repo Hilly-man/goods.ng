@@ -16,6 +16,8 @@ const product = (id: string): ProductCard => ({
   slug: `listing-${id}`,
   title: `Listing ${id}`,
   price: "1000.00",
+  compare_at_price: null,
+  discount_percent: null,
   currency: "NGN",
   negotiable: false,
   condition: "brand_new",

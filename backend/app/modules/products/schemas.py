@@ -33,6 +33,8 @@ class ProductIn(BaseModel):
     model: str | None = Field(None, max_length=80)
     condition: ProductCondition
     price: Decimal = Field(gt=0, le=Decimal("10000000000"), decimal_places=2)
+    # Price slash: the "was" price shown crossed out next to `price`. Must be higher than `price`.
+    compare_at_price: Decimal | None = Field(None, gt=0, le=Decimal("10000000000"), decimal_places=2)
     negotiable: bool = True
     quantity: int = Field(1, ge=0, le=100_000)
     state: str
@@ -67,6 +69,8 @@ class ProductUpdate(BaseModel):
     model: str | None = Field(None, max_length=80)
     condition: ProductCondition | None = None
     price: Decimal | None = Field(None, gt=0, le=Decimal("10000000000"), decimal_places=2)
+    # Send null to remove a price slash. Raising `price` to or above it removes it automatically.
+    compare_at_price: Decimal | None = Field(None, gt=0, le=Decimal("10000000000"), decimal_places=2)
     negotiable: bool | None = None
     quantity: int | None = Field(None, ge=0, le=100_000)
     state: str | None = None
@@ -103,6 +107,7 @@ class SellerCard(BaseModel):
     slug: str
     logo_url: str | None
     verification_level: VerificationLevel
+    seller_type: str = "individual"  # "individual" or "business"
     is_premium: bool
     rating_avg: MoneyStr
     rating_count: int
@@ -125,6 +130,9 @@ class ProductCard(BaseModel):
     slug: str
     title: str
     price: MoneyStr
+    # Price slash: present only while the listing is discounted; the UI shows it crossed out.
+    compare_at_price: MoneyStr | None = None
+    discount_percent: int | None = None
     currency: str
     negotiable: bool
     condition: ProductCondition
