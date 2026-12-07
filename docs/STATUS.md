@@ -25,7 +25,7 @@ Last updated: 10 November 2026.
 | 4 | Database (46 tables, constraints, partial unique indexes, integrity triggers) | Done |
 | 5 | Authentication (JWT + rotating refresh, email verification, phone OTP, lockout, reset) | Done |
 | 6 | Marketplace (categories, listings, watermarked WebP images — 5 per listing free / 10 Premium, 200-photo seller cap; full-text search, filters, favourites, keyword-rich auto-title suggestions) | Done |
-| 7 | Seller management (profiles, dashboard, analytics, verification) | Done |
+| 7 | Seller management (profiles, dashboard, analytics, verification) and seller trust: individual or business sellers; phone verified to list; until personal ID is approved, sellers can list but buyers see "Not verified", phone/WhatsApp are hidden (in-app chat only) and payouts are blocked; consent recorded on ID submission; one ID per seller account (keyed hash); IDs of fraud-suspended sellers blocked; store names can't impersonate Goods.ng or copy another seller; payout bank account must be in the seller's or verified business's name; listings reported by 3 people auto-held; admin "suspend for fraud" freezes payouts | Done — **ID checks are manual; no NIMC/CAC API integration yet** |
 | 8 | Premium subscriptions (plans, paid activation, featured credits, admin grants) and per-listing paid promotions (TOP / Boost Premium) | Done |
 | 9 | Messaging (product-linked chats, read receipts, unread counts, reports) | Done — polling, not WebSockets |
 | 10 | Negotiation (offers, counters, expiry, concurrency, agreed-price checkout) | Done |
@@ -57,9 +57,9 @@ Last updated: 10 November 2026.
 2. Sandbox-test the Termii SMS and Postmark/SMTP email adapters; add push notifications for future mobile apps.
 3. Deploy staging (managed Postgres, Redis, S3 with CDN, Vercel); set up Sentry error tracking and alerting.
 4. Security follow-ups in SECURITY.md (upload malware scanning, licensed KYC provider, external penetration test, DPO/data-subject workflow).
-5. **Legal review** of the Terms, Privacy, Refund & Dispute, Goods Flex and guarantor consent copy. The current text is a draft written for product purposes, not legal advice. See the Goods Flex compliance checklist in SECURITY.md.
+5. **Legal review** of the Terms (incl. the new fraud, impersonation and law-enforcement section), Privacy (incl. disclosure to law enforcement and retention of verification/fraud records), Refund & Dispute, Goods Flex and guarantor consent copy. The current text is a draft written for product purposes, not legal advice. See the Goods Flex compliance checklist in SECURITY.md.
 6. Partial refunds (the model supports amounts, but the UI and dispute flow only offer full refunds today).
 7. Connect a licensed payout partner (bank transfer/PSSP) and replace `MockPayoutProvider`; sandbox-test failed-transfer retries and reconciliation.
 8. Integrate live carriers (Shipbubble first, then GIG/Fez) behind the new `DeliveryProvider` interface; **coming soon** — until then courier deliveries are seller-arranged and tracked manually.
 9. WebSocket or SSE messaging if polling load becomes significant.
-10. Paid promotions: per-listing TOP (7 or 30 days) and Boost Premium (28 days) packages are live with one-off checkout and automatic expiry — no subscription required. Prices can be overridden via the `promotion_packages` platform setting.
+10. Paid promotions: per-listing TOP (3, 7, 14 or 30 days, from ₦1,499) and Boost Premium (7, 14 or 28 days, from ₦3,999) packages are live with one-off checkout and automatic expiry — no subscription required. **Credits first:** Premium sellers spend their plan's free featured listings (each a 7-day Boost Premium) before anything paid is offered, then get Boost at member prices (about half); TOP isn't sold to them. `GET /api/v1/promotions/options` returns the right menu per seller. Prices (and `member_price`) can be overridden via the `promotion_packages` platform setting.

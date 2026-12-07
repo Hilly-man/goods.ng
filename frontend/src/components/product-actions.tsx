@@ -140,15 +140,16 @@ export function ProductActions({ p, variant = "sidebar", recordView = true }: {
             </Alert>
           ) : (
             <>
-              <Button
-                onClick={() => {
-                  if (p.seller.whatsapp_available) { setChannel("whatsapp"); setAck(false); open("contact"); }
-                  else if (p.seller.phone_available) { setChannel("phone"); setAck(false); open("contact"); }
-                  else open("chat");
-                }}
-              >
-                {p.seller.whatsapp_available ? <WhatsAppIcon /> : <Phone className="size-4" />} Show contact
-              </Button>
+              {/* Only ID-verified Premium sellers have contact details buyers can see. */}
+              {(p.seller.whatsapp_available || p.seller.phone_available) && (
+                <Button
+                  onClick={() => {
+                    setChannel(p.seller.whatsapp_available ? "whatsapp" : "phone"); setAck(false); open("contact");
+                  }}
+                >
+                  {p.seller.whatsapp_available ? <WhatsAppIcon /> : <Phone className="size-4" />} Show contact
+                </Button>
+              )}
               {p.negotiable && (
                 <Button variant="outline" onClick={() => open("offer")}>
                   <Handshake className="size-4" /> Make an offer

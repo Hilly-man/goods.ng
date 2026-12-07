@@ -47,9 +47,9 @@ CATEGORIES = [
 ]
 
 PLANS = [
-    ("premium_monthly", "Premium Monthly", Decimal("15000.00"), 30, 3, 1),
-    ("premium_quarterly", "Premium Quarterly", Decimal("40000.00"), 90, 10, 2),
-    ("business_annual", "Business Annual", Decimal("150000.00"), 365, 50, 3),
+    ("premium_monthly", "Premium Monthly", Decimal("18999.00"), 30, 3, 1),
+    ("premium_quarterly", "Premium Quarterly", Decimal("43999.00"), 90, 10, 2),
+    ("business_annual", "Business Annual", Decimal("153999.00"), 365, 50, 3),
 ]
 PLAN_FEATURES = ["Premium Seller badge", "WhatsApp contact button", "Click-to-call button", "Enhanced storefront & banner",
                  "Advanced listing analytics", "Featured listing credits", "Priority search visibility", "Priority support"]
@@ -197,6 +197,7 @@ def seed_demo(db) -> None:
                               description=f"{store} — trusted seller in {city}, {state}. Quality products, honest prices "
                                           f"and fast delivery.", business_phone=phone, whatsapp_number=phone,
                               whatsapp_enabled=premium, phone_enabled=premium, verification_level=level,
+                              seller_type="business" if level == VerificationLevel.BUSINESS else "individual",
                               business_hours="Mon–Sat, 9am–6pm" if premium else None,
                               rating_avg=Decimal(random.choice(["4.50", "4.70", "4.80", "4.90", "4.60"])),
                               rating_count=random.randint(8, 140), completed_sales=random.randint(5, 300))

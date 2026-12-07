@@ -47,6 +47,8 @@ def test_quality_bar_and_premium_are_required(client, db, make_seller, make_prod
     few_photos = _premium(make_seller(), db)
     standard = make_seller()
     a = _listing(unverified, make_product, title="Quokkaberry phone unverified seller")
+    db.get(SellerProfile, unverified.seller["id"]).verification_level = VerificationLevel.PHONE  # listed, then ID lapsed
+    db.commit()
     b = _listing(few_photos, make_product, photos=2, title="Quokkaberry phone two photos only")
     c = _listing(standard, make_product, title="Quokkaberry phone standard seller")
     items = _search(client, q="quokkaberry")

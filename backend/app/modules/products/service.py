@@ -180,13 +180,19 @@ def resolve_price_slash(p: Product, values: dict) -> None:
 
 
 # ---------------- serialisation ----------------
+def _id_verified(s: SellerProfile) -> bool:
+    return s.verification_level in (VerificationLevel.IDENTITY, VerificationLevel.BUSINESS)
+
+
 def seller_card(s: SellerProfile, premium: bool) -> SellerCard:
     return SellerCard(
         id=s.id, store_name=s.store_name, slug=s.slug, logo_url=s.logo_url, verification_level=s.verification_level,
+        seller_type=s.seller_type,
         is_premium=premium, rating_avg=s.rating_avg, rating_count=s.rating_count, state=s.state, city=s.city,
         member_since=s.created_at, completed_sales=s.completed_sales,
-        whatsapp_available=premium and s.whatsapp_enabled and bool(s.whatsapp_number),
-        phone_available=premium and s.phone_enabled and bool(s.business_phone),
+        # Contact details are only offered for ID-verified sellers (see sellers/trust.py).
+        whatsapp_available=premium and _id_verified(s) and s.whatsapp_enabled and bool(s.whatsapp_number),
+        phone_available=premium and _id_verified(s) and s.phone_enabled and bool(s.business_phone),
     )
 
 
@@ -521,6 +527,9 @@ def create_product(db: Session, seller: SellerProfile, data: ProductIn) -> Produ
     check_compare_at(data.price, data.compare_at_price)
     cat_id, sub_id = _resolve_category(db, data.category_id)
     city = canonical_city(db, data.state, clean_text(data.city))
+    from app.modules.sellers import trust
+
+    trust.require_can_list(seller)  # phone must be verified
     status = ProductStatus.PENDING_REVIEW if _moderation_required(db) else ProductStatus.ACTIVE
     p = Product(
         seller_id=seller.id, category_id=cat_id, subcategory_id=sub_id, title=clean_text(data.title),
@@ -583,6 +592,10 @@ def set_status(db: Session, seller: SellerProfile, product_id, status: str) -> P
     p = get_owned(db, seller, product_id)
     if p.status in (ProductStatus.REJECTED, ProductStatus.PENDING_REVIEW) and status == "active":
         raise AppError("This listing is awaiting moderation", code="moderation")
+    if status == "active" and p.status != ProductStatus.ACTIVE:
+        from app.modules.sellers import trust
+
+        trust.require_can_list(seller)  # phone must be verified
     p.status = ProductStatus(status)
     if status == "active" and not p.published_at:
         p.published_at = utcnow()

@@ -98,11 +98,9 @@ export function ProductCard({ p, eager, compact, placement = "search", masonry =
           </span>
           <time className={clsx("shrink-0", compact && "hidden sm:inline")} dateTime={p.created_at} suppressHydrationWarning>{timeAgo(p.created_at)}</time>
         </div>
-        {(p.seller.is_premium || p.seller.verification_level.endsWith("_verified")) && (
-          <div className={clsx("mt-1.5 gap-1", compact ? "hidden sm:flex" : "flex")}>
-            <VerifiedBadge level={p.seller.verification_level} compact />
-          </div>
-        )}
+        <div className={clsx("mt-1.5 gap-1", compact ? "hidden sm:flex" : "flex")}>
+          <VerifiedBadge level={p.seller.verification_level} compact />
+        </div>
       </div>
     </article>
   );

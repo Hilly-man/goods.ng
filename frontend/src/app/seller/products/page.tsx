@@ -10,7 +10,7 @@ import { http, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { date, naira, titleCase } from "@/lib/format";
 import { PromoteDialog } from "@/components/promote-dialog";
-import type { Page, SellerProductRow } from "@/lib/types";
+import type { FeatureCredits, Page, SellerProductRow } from "@/lib/types";
 
 type AdSummary = {
   days: number; impressions: number; clicks: number; ctr: number; eligible_listings: number; live_listings: number;
@@ -20,12 +20,12 @@ type AdSummary = {
 };
 
 /** How Premium sponsored placements are performing, and today's bumps. */
-function SponsoredCard({ s }: { s: AdSummary }) {
+function SponsoredCard({ s, credits }: { s: AdSummary; credits?: FeatureCredits }) {
   if (!s.bumps.premium) {
     return (
       <div className="card mb-3 flex flex-wrap items-center gap-3 p-4">
         <Megaphone className="size-5 text-accent-600" />
-        <p className="flex-1 text-sm"><b>Get more buyers:</b> Premium listings rank higher in search, get extra <b>TOP</b> spots on item pages and in recommendations, and can be bumped daily. Or promote a single listing from ₦3,099 — no subscription needed.</p>
+        <p className="flex-1 text-sm"><b>Get more buyers:</b> Premium listings rank higher in search, get extra <b>TOP</b> spots on item pages and in recommendations, and can be bumped daily. Or promote a single listing from ₦1,499 — no subscription needed.</p>
         <ButtonLink href="/premium" size="sm" variant="accent">See Premium</ButtonLink>
       </div>
     );
@@ -35,7 +35,16 @@ function SponsoredCard({ s }: { s: AdSummary }) {
     <div className="card mb-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-semibold"><Megaphone className="size-4 text-accent-600" />TOP spot performance <span className="text-xs font-normal text-muted">· last {s.days} days</span></h2>
-        <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">{s.bumps.remaining} of {s.bumps.allowed} bump{s.bumps.allowed === 1 ? "" : "s"} left today</span>
+        <span className="flex flex-wrap gap-1.5">
+          {credits?.premium && (
+            <span className="rounded-full bg-accent-400 px-2.5 py-1 text-xs font-semibold text-ink"
+              title={credits.period_end ? `Renews on ${date(credits.period_end)}` : undefined}>
+              <Sparkles className="-mt-0.5 mr-1 inline size-3.5" />{credits.remaining} of {credits.quota} free feature{credits.quota === 1 ? "" : "s"} left
+              {credits.period_end && <span className="font-normal"> · renews {date(credits.period_end)}</span>}
+            </span>
+          )}
+          <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">{s.bumps.remaining} of {s.bumps.allowed} bump{s.bumps.allowed === 1 ? "" : "s"} left today</span>
+        </span>
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
         {[["Times shown", s.impressions.toLocaleString()], ["Clicks", s.clicks.toLocaleString()], ["Click rate", `${s.ctr}%`],
@@ -58,19 +67,20 @@ function List() {
   const [promoteFor, setPromoteFor] = useState<SellerProductRow | null>(null);
   const { data, reload } = useApi<Page<SellerProductRow>>("/seller/products", { status: status || undefined, page_size: 100 });
   const { data: ads, reload: reloadAds } = useApi<AdSummary>("/seller/ads/summary");
+  const { data: credits, reload: reloadCredits } = useApi<FeatureCredits>("/promotions/credits");
+  const freeFeatures = credits?.premium ? credits.remaining : 0;
   const toast = useToast();
   async function act(p: SellerProductRow, action: string) {
     try {
       if (action === "delete") { if (!confirm("Delete this listing?")) return; await http.del(`/seller/products/${p.id}`); }
       else if (action === "bump") { await http.post(`/seller/products/${p.id}/bump`); toast("Bumped to the top of its category"); reloadAds(); }
-      else if (action === "feature") { await http.post("/subscriptions/feature-listing", { product_id: p.id, days: 7 }); toast("Listing featured for 7 days"); }
       else await http.post(`/seller/products/${p.id}/status`, { status: action });
       reload();
     } catch (e) { toast(errorMessage(e), "bad"); }
   }
   return (
     <>
-      {ads && <SponsoredCard s={ads} />}
+      {ads && <SponsoredCard s={ads} credits={credits} />}
       <Tabs value={status} onChange={setStatus} tabs={[{ value: "", label: "All" }, { value: "active", label: "Active" }, { value: "pending_review", label: "In review" }, { value: "sold", label: "Sold" }, { value: "inactive", label: "Inactive" }, { value: "rejected", label: "Rejected" }]} />
       {!data ? <PageLoader /> : !data.items.length ? (
         <div className="card mt-3"><EmptyState icon={<Package />} title="No listings here" action={<ButtonLink href="/seller/products/new">Post your first ad</ButtonLink>} /></div>
@@ -104,8 +114,13 @@ function List() {
                 )}
                 {p.status === "active" && <button className="chip" onClick={() => act(p, "sold")}>Mark sold</button>}
                 {p.status === "active" && <button className="chip" onClick={() => act(p, "inactive")}>Pause</button>}
-                {p.status === "active" && <button className="chip" onClick={() => setPromoteFor(p)}><Megaphone className="size-3.5" />{p.promoted_tier ? "Extend" : "Promote"}</button>}
-                {p.status === "active" && !p.is_featured && ads?.bumps.premium && <button className="chip" onClick={() => act(p, "feature")}><Sparkles className="size-3.5" />Feature</button>}
+                {p.status === "active" && (freeFeatures > 0 && !p.is_featured ? (
+                  <button className="chip border-accent-500 bg-accent-400/60 font-semibold" onClick={() => setPromoteFor(p)}>
+                    <Sparkles className="size-3.5" />Feature free · {freeFeatures} left
+                  </button>
+                ) : (
+                  <button className="chip" onClick={() => setPromoteFor(p)}><Megaphone className="size-3.5" />{p.promoted_tier || p.is_featured ? "Extend" : "Promote"}</button>
+                ))}
                 {["inactive", "sold"].includes(p.status) && <button className="chip" onClick={() => act(p, "active")}>Reactivate</button>}
                 <button className="chip text-red-600" onClick={() => act(p, "delete")}>Delete</button>
               </div>
@@ -114,7 +129,8 @@ function List() {
         </ul>
       )}
       {promoteFor && (
-        <PromoteDialog product={promoteFor} onClose={() => setPromoteFor(null)} />
+        <PromoteDialog product={promoteFor} onClose={() => setPromoteFor(null)}
+          onDone={() => { toast(`Listing featured for ${credits?.days ?? 7} days`); reload(); reloadCredits(); }} />
       )}
     </>
   );
