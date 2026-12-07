@@ -116,6 +116,10 @@ def add_bank_account(db: Session, seller: SellerProfile, *, bank_code: str | Non
     account_name = account_name.strip()
     if len(account_name) < 2:
         raise AppError("Enter the account name exactly as it appears at the bank", code="invalid_account_name")
+    from app.modules.sellers.trust import check_payout_account_name
+
+    # No third-party ("mule") accounts: the money goes to the verified seller or their verified business.
+    check_payout_account_name(db, seller, account_name)
     # With a real payout partner, resolve the account and require the name the seller typed to match.
     # The mock partner has no bank directory, so the seller's name is stored as-is.
     if bank_code and settings.payout_provider != "mock":
@@ -185,6 +189,9 @@ def list_payouts(db: Session, seller: SellerProfile, limit: int = 50) -> list[di
 
 def request_payout(db: Session, seller: SellerProfile, *, amount: Decimal, bank_account_id,
                    idempotency_key: str | None) -> Payout:
+    from app.modules.sellers.trust import require_identity_for_payout
+
+    require_identity_for_payout(seller)
     if seller.payouts_frozen:
         raise Forbidden("Payouts are on hold while a buyer complaint is reviewed", code="payouts_frozen")
     amount = Decimal(amount).quantize(Decimal("0.01"))

@@ -107,6 +107,7 @@ class SellerCard(BaseModel):
     slug: str
     logo_url: str | None
     verification_level: VerificationLevel
+    seller_type: str = "individual"  # "individual" or "business"
     is_premium: bool
     rating_avg: MoneyStr
     rating_count: int

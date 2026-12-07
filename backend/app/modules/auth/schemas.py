@@ -114,6 +114,7 @@ class SellerSummary(Schema):
     store_name: str
     slug: str
     verification_level: VerificationLevel
+    seller_type: str = "individual"
     is_premium: bool = False
 
 

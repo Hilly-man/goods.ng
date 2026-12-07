@@ -9,7 +9,8 @@ def test_packages_are_public(client):
     assert packages["top_7"]["price"] == "3099.00"
     assert packages["top_30"]["days"] == 30
     assert packages["premium_28"]["tier"] == "premium"
-    assert packages["premium_28"]["price"] == "31999.00"
+    assert packages["premium_28"]["price"] == "7999.00"
+    assert packages["premium_28"]["member_price"] == "3999.00" and packages["top_7"]["member_price"] is None
 
 
 def test_single_listing_promotion_without_subscription(make_seller, make_product):
@@ -56,9 +57,14 @@ def test_premium_boost_sets_premium_tier(make_seller, make_product, db):
     assert row["is_featured"] is True
 
 
-def test_premium_boost_requires_quality_bar(make_seller, make_product):
-    s = make_seller()  # unverified, no photos
+def test_premium_boost_requires_quality_bar(make_seller, make_product, db):
+    from app.models import SellerProfile
+    from app.models.enums import VerificationLevel
+
+    s = make_seller()
     p = make_product(s)
+    db.get(SellerProfile, s.seller["id"]).verification_level = VerificationLevel.PHONE  # ID no longer verified
+    db.commit()
     r = s.post("/promotions", {"product_id": p["id"], "package_code": "premium_28"})
     assert r.status_code == 400 and r.json()["error"]["code"] == "promotion_verification_required"
 

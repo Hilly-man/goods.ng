@@ -113,11 +113,21 @@ def make_user(client):
 
 
 @pytest.fixture
-def make_seller(make_user):
-    def _make(name="Seller", store=None) -> Api:
+def make_seller(make_user, db):
+    def _make(name="Seller", store=None, verified=True) -> Api:
+        """A seller with a verified phone. With verified=True (the default) their personal ID is also
+        approved, so listings go live straight away; pass verified=False to test the unverified rules."""
+        from app.models import SellerProfile
+        from app.models.enums import VerificationLevel
+
         api = make_user(name)
         r = api.post("/sellers", {"store_name": store or f"Store {uuid.uuid4().hex[:6]}", "state": "Lagos", "city": "Ikeja"})
         assert r.status_code == 201, r.text
+        if verified:
+            sp = db.get(SellerProfile, uuid.UUID(r.json()["id"]))
+            sp.verification_level = VerificationLevel.IDENTITY
+            db.commit()
+            r = api.get("/sellers/me")
         api.seller = r.json()
         return api
 
