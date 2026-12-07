@@ -7,6 +7,7 @@ import { ArrowRight, BadgeCheck, CalendarDays, ChevronRight, Eye, MapPin, Smile,
 import { NotFoundError, serverGet, SITE_URL } from "@/lib/server-api";
 import { absoluteMediaUrl, ogImageUrl, pageMetadata, truncate } from "@/lib/seo";
 import type { ProductCard, ProductDetail } from "@/lib/types";
+import { SlashedPrice } from "@/components/slashed-price";
 import { CONDITION_LABEL, date, isVerified, naira, timeAgo, VERIFICATION_LABEL } from "@/lib/format";
 import { Gallery } from "@/components/gallery";
 import { ProductActions } from "@/components/product-actions";
@@ -286,6 +287,12 @@ async function Content({ params }: Params) {
               <div className="text-2xl font-extrabold text-brand-800 sm:text-3xl">{naira(p.price)}</div>
               <span className="rounded bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted">{p.negotiable ? "Negotiable" : "Fixed price"}</span>
             </div>
+            {p.compare_at_price && p.discount_percent && (
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
+                <SlashedPrice was={p.compare_at_price} percent={p.discount_percent} />
+                <span className="font-semibold text-red-700">You save {naira(String(Number(p.compare_at_price) - Number(p.price)))}</span>
+              </p>
+            )}
             <div className="mt-4"><ProductActions p={p} /></div>
           </div>
 
@@ -343,7 +350,10 @@ async function Content({ params }: Params) {
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-extrabold leading-tight text-brand-800">{naira(p.price)}</p>
-          <p className="text-[11px] text-muted">{p.negotiable ? "Negotiable" : "Fixed price"}</p>
+          <p className="flex items-center gap-1.5 truncate text-[11px] text-muted">
+            <SlashedPrice was={p.compare_at_price} percent={p.discount_percent} badge={false} />
+            {p.negotiable ? "Negotiable" : "Fixed price"}
+          </p>
         </div>
         <a href="#actions" className="inline-flex h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold">Chat / Offer</a>
         {p.protected_checkout_enabled && p.status === "active" && p.quantity > 0 && (

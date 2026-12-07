@@ -93,6 +93,9 @@ export interface ProductCard {
   slug: string;
   title: string;
   price: Money;
+  /** Price slash: the old price, present only while the listing is discounted. */
+  compare_at_price: Money | null;
+  discount_percent: number | null;
   currency: string;
   negotiable: boolean;
   condition: Condition;
@@ -344,7 +347,7 @@ export interface Facets {
   price_ranges: { min: number | null; max: number | null; count: number }[];
   conditions: Partial<Record<Condition, number>>;
   brands: { name: string; count: number }[];
-  flags: { verified_only: number; premium_only: number; negotiable: number; bnpl: number; protected: number; with_photos: number };
+  flags: { verified_only: number; premium_only: number; negotiable: number; bnpl: number; protected: number; with_photos: number; on_sale: number };
   categories: {
     parent: { slug: string; name: string; count: number } | null;
     current: string | null;

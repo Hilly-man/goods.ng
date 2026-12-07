@@ -107,3 +107,10 @@ export function toMoneyString(input: string): string | null {
 export function byListings<T extends { listing_count: number; name: string }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => b.listing_count - a.listing_count || a.name.localeCompare(b.name));
 }
+
+/** Whole-percent saving of a price slash, rounded down like the API; null when it isn't a discount. */
+export function discountPercent(price: string | null, was: string | null): number | null {
+  const p = Number(price), w = Number(was);
+  if (!price || !was || !(p > 0) || !(w > p)) return null;
+  return Math.floor(((w - p) * 100) / w) || null;
+}

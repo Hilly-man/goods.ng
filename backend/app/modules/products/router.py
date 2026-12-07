@@ -70,6 +70,7 @@ class SearchFilters:
         bnpl: bool = False,
         protected: bool = False,
         with_photos: bool = False,
+        on_sale: bool = False,
         posted_within: int | None = Query(None, ge=1, le=365),
         seller_id: uuid.UUID | None = None,
     ):
@@ -78,7 +79,7 @@ class SearchFilters:
         self.values = dict(q=q, category=category, state=state, city=city, min_price=min_price, max_price=max_price,
                            conditions=condition, brand=brand, verified_only=verified, premium_only=premium,
                            negotiable=negotiable, bnpl=bnpl, protected=protected, with_photos=with_photos,
-                           posted_within=posted_within, seller_id=seller_id)
+                           on_sale=on_sale, posted_within=posted_within, seller_id=seller_id)
 
 
 def _search_page(db, user_id, values: dict, sort: str, params) -> dict:
