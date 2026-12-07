@@ -22,7 +22,7 @@ from app.modules.audit import audit
 from app.modules.ledger import service as ledger
 from app.modules.notifications.service import notify
 from app.modules.payments import service as payments
-from app.modules.subscriptions.premium import active_subscription
+from app.modules.subscriptions.premium import FEATURE_CREDIT_DAYS, active_subscription, featured_credits
 
 router = APIRouter(tags=["subscriptions"])
 
@@ -99,15 +99,11 @@ def my_subscription(seller: CurrentSeller, db: DB):
     sub = active_subscription(db, seller.id)
     history = db.scalars(select(Subscription).where(Subscription.seller_id == seller.id)
                          .order_by(Subscription.created_at.desc()).limit(20)).all()
-    used = 0
-    if sub:
-        used = db.scalar(select(func.count()).select_from(Promotion).where(
-            Promotion.seller_id == seller.id, Promotion.source == "subscription_quota",
-            Promotion.created_at >= sub.current_period_start)) or 0
+    credits = featured_credits(db, seller.id, sub)
     return {
         "active": {"id": str(sub.id), "plan": plan_out(sub.plan), "current_period_start": sub.current_period_start,
-                   "current_period_end": sub.current_period_end, "featured_used": used,
-                   "featured_remaining": max(sub.plan.featured_listing_quota - used, 0)} if sub else None,
+                   "current_period_end": sub.current_period_end, "featured_used": credits["used"],
+                   "featured_remaining": credits["remaining"]} if sub else None,
         "history": [{"id": str(h.id), "plan": h.plan.name, "status": h.status, "amount": f"{h.amount:.2f}",
                      "current_period_start": h.current_period_start, "current_period_end": h.current_period_end,
                      "created_at": h.created_at} for h in history],
@@ -116,7 +112,7 @@ def my_subscription(seller: CurrentSeller, db: DB):
 
 class FeatureIn(BaseModel):
     product_id: uuid.UUID
-    days: int = Field(7, ge=1, le=30)
+    days: int = Field(FEATURE_CREDIT_DAYS, ge=1, le=30)
 
 
 @router.post("/subscriptions/feature-listing")
@@ -127,6 +123,9 @@ def feature_listing(data: FeatureIn, seller: CurrentSeller, db: DB):
     p = db.get(Product, data.product_id)
     if not p or p.seller_id != seller.id or p.deleted_at or p.status != ProductStatus.ACTIVE:
         raise NotFound("Active listing not found")
+    if p.is_featured and (p.featured_until is None or p.featured_until > utcnow()):
+        # Don't burn a credit on a listing that is already featured or promoted.
+        raise AppError("This listing is already featured", code="already_featured", status_code=409)
     # Lock the subscription row so concurrent requests cannot exceed the quota.
     db.query(Subscription).filter_by(id=sub.id).with_for_update().one()
     used = db.scalar(select(func.count()).select_from(Promotion).where(
@@ -136,12 +135,16 @@ def feature_listing(data: FeatureIn, seller: CurrentSeller, db: DB):
         raise AppError("You have used all featured listings in your plan for this period", code="quota_exhausted")
     now = utcnow()
     ends = min(now + timedelta(days=data.days), sub.current_period_end)
-    db.add(Promotion(product_id=p.id, seller_id=seller.id, starts_at=now, ends_at=ends, status=PromotionStatus.ACTIVE,
-                     source="subscription_quota"))
-    p.is_featured, p.featured_until = True, ends
+    # A Premium seller's free feature is a full Boost Premium for its window: Premium badge, sponsored-slot
+    # eligibility and the automatic daily bump (the bump job picks up active promotions of kind "premium").
+    db.add(Promotion(product_id=p.id, seller_id=seller.id, kind="premium", starts_at=now, ends_at=ends,
+                     status=PromotionStatus.ACTIVE, source="subscription_quota",
+                     notes=f"Premium plan free feature · {data.days} days"))
+    p.is_featured, p.featured_until, p.promoted_tier, p.bumped_at = True, ends, "premium", now
     db.commit()
     cache.invalidate("feed:")
-    return {"product_id": str(p.id), "featured_until": ends}
+    cache.invalidate("search:")
+    return {"product_id": str(p.id), "featured_until": ends, "promoted_tier": "premium"}
 
 
 # ---------------- admin ----------------

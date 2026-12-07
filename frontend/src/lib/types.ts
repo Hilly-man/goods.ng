@@ -32,8 +32,12 @@ export interface SellerSummary {
   store_name: string;
   slug: string;
   verification_level: VerificationLevel;
+  seller_type: SellerType;
   is_premium: boolean;
 }
+
+/** "individual": a person selling their own items. "business": a registered business (CAC). */
+export type SellerType = "individual" | "business";
 
 export interface User {
   id: string;
@@ -61,6 +65,7 @@ export interface SellerCard {
   slug: string;
   logo_url: string | null;
   verification_level: VerificationLevel;
+  seller_type?: SellerType;
   is_premium: boolean;
   rating_avg: Money;
   rating_count: number;
@@ -318,9 +323,31 @@ export interface PromotionPackage {
   name: string;
   tier: "top" | "premium";
   days: number;
+  /** What this seller pays (member price for Premium sellers, from /promotions/options). */
   price: Money;
+  /** Premium subscribers' price, on the public price list. */
+  member_price?: Money | null;
+  /** Full price before the Premium member discount (from /promotions/options). */
+  list_price?: Money;
+  member?: boolean;
   tagline: string;
   sort_order?: number;
+}
+
+/** GET /promotions/options: what this seller can do to promote a listing right now. */
+export interface PromotionOptions {
+  credits: FeatureCredits;
+  packages: PromotionPackage[];
+}
+
+/** Free featured listings included in a Premium plan (GET /promotions/credits). Spent before any paid TOP promo. */
+export interface FeatureCredits {
+  premium: boolean;
+  quota: number;
+  used: number;
+  remaining: number;
+  days: number;
+  period_end: string | null;
 }
 
 export interface Plan {

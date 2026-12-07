@@ -114,12 +114,24 @@
   }
 }
 
-/* Auth screens (sign in / sign up) use the skyline as their own backdrop, so the site footer is hidden. */
-body:has([data-auth-screen]) .site-footer {
+/* Auth screens (sign in / sign up) use the skyline as their own backdrop, so the site footer is hidden
+   (the class is set by <HideSiteFooter /> only while that screen is visible). */
+body.hide-site-footer .site-footer {
   display: none;
+}
+
+/* Phones: keep the last bit of every page clear of the fixed bottom navigation (4rem + the home-indicator
+   inset). Reserved on the page itself, not the footer, so pages without a footer are covered too. */
+@media (max-width: 767.98px) {
+  body {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* The admin console has its own top bar and navigation; hide the public site chrome there. */
 body:has([data-admin-shell]) :is(.site-header, .site-footer, .site-mobile-nav) {
   display: none;
+}
+body:has([data-admin-shell]) {
+  padding-bottom: 0;
 }

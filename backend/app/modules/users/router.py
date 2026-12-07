@@ -97,12 +97,17 @@ class ReportIn(BaseModel):
 @router.post("/reports", status_code=201)
 def report(data: ReportIn, user: CurrentUser, db: DB):
     """Report a listing, seller, user or review for moderation."""
-    from app.core.cache import check_rate_limit
+    from app.core.cache import cache, check_rate_limit
     from app.core.security import clean_text as ct
     from app.models import Report
 
     check_rate_limit(f"report:{user.id}", 20, 86400)
     db.add(Report(reporter_id=user.id, target_type=data.target_type, target_id=data.target_id,
                   reason=ct(data.reason), details=ct(data.details)))
+    db.flush()
+    from app.modules.sellers.trust import maybe_auto_hold
+
+    if maybe_auto_hold(db, data.target_type, data.target_id):
+        cache.invalidate("feed:")
     db.commit()
     return {"reported": True}

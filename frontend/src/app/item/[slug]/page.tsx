@@ -3,12 +3,12 @@ import { TrackEvent } from "@/components/consent";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowRight, BadgeCheck, CalendarDays, ChevronRight, Eye, MapPin, Smile, Star, Store } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarDays, ChevronRight, Eye, MapPin, ShieldAlert, Smile, Star, Store } from "lucide-react";
 import { NotFoundError, serverGet, SITE_URL } from "@/lib/server-api";
 import { absoluteMediaUrl, ogImageUrl, pageMetadata, truncate } from "@/lib/seo";
 import type { ProductCard, ProductDetail } from "@/lib/types";
 import { SlashedPrice } from "@/components/slashed-price";
-import { CONDITION_LABEL, date, isVerified, naira, timeAgo, VERIFICATION_LABEL } from "@/lib/format";
+import { CONDITION_LABEL, date, isVerified, naira, timeAgo } from "@/lib/format";
 import { Gallery } from "@/components/gallery";
 import { ProductActions } from "@/components/product-actions";
 import { ProductSpecs } from "@/components/product-specs";
@@ -293,6 +293,12 @@ async function Content({ params }: Params) {
                 <span className="font-semibold text-red-700">You save {naira(String(Number(p.compare_at_price) - Number(p.price)))}</span>
               </p>
             )}
+            {!isVerified(s.verification_level) && (
+              <div className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+                <ShieldAlert className="size-4 shrink-0" aria-hidden />
+                <p><b>This seller hasn&apos;t verified their ID.</b> Their phone and WhatsApp are hidden. Chat in the app and pay with Protected Checkout so your money is safe — never pay outside Goods.ng.</p>
+              </div>
+            )}
             <div className="mt-4"><ProductActions p={p} /></div>
           </div>
 
@@ -313,9 +319,8 @@ async function Content({ params }: Params) {
             <div className="mt-3 flex flex-wrap gap-1.5">
               {s.is_premium && <PremiumBadge />}
               <VerifiedBadge level={s.verification_level} />
-              {!isVerified(s.verification_level) && <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] text-muted">{VERIFICATION_LABEL[s.verification_level]}</span>}
             </div>
-            <p className="mt-2 text-xs text-muted">Member since {date(s.member_since)} · {s.city}, {s.state}</p>
+            <p className="mt-2 text-xs text-muted">{s.seller_type !== "business" ? "Individual seller" : s.verification_level === "business_verified" ? "Registered business" : "Business seller"} · Member since {date(s.member_since)} · {s.city}, {s.state}</p>
             <span className="mt-2 inline-block text-sm font-semibold text-brand-700">Visit store →</span>
           </Link>
 
