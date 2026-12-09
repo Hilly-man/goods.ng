@@ -227,19 +227,6 @@ class _ProductGridCardState extends State<ProductGridCard> {
                         fontWeight: FontWeight.w400,
                       ),
                     ),
-                    if (widget.masonry && (p.snippet ?? '').isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        p.snippet!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.35,
-                          color: Brand.muted,
-                        ),
-                      ),
-                    ],
                     // Fixed-height grids get the "Not verified" label on the photo instead (no extra height).
                     if (!compact &&
                         (widget.masonry ||
@@ -666,7 +653,6 @@ class ProductMasonry extends StatelessWidget {
 
   double _estimate(ProductCard p) {
     var h = productCardRatio(p) + 0.9;
-    if ((p.snippet ?? '').isNotEmpty) h += 0.2;
     if (p.title.length > 38) h += 0.1;
     return h;
   }
