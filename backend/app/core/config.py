@@ -92,6 +92,11 @@ class Settings(BaseSettings):
     resend_api_key: str | None = None
     resend_from: str | None = None
 
+    # Error tracking (Sentry). Empty DSN = off.
+    sentry_dsn: str | None = None
+    sentry_traces_sample_rate: float = 0.0
+    release: str | None = None  # e.g. the git SHA, set by the deploy
+
     # Upload malware scanning
     antivirus_provider: Literal["off", "mock", "clamav"] = "off"
     clamav_host: str = "127.0.0.1"
