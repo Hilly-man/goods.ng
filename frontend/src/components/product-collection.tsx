@@ -26,7 +26,7 @@ export function ProductRow({ p, eager, placement = "search" }: { p: P; eager?: b
       {p.sponsored && <AdTracker productId={p.id} placement={placement} />}
       <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden p-3 sm:p-4">
         <div className="flex shrink-0 items-start justify-between gap-2">
-          <div className="text-lg font-bold text-brand-800 sm:text-xl">{naira(p.price)}</div>
+          <div className="text-lg font-bold text-brand-600 sm:text-xl">{naira(p.price)}</div>
           <FavouriteButton productId={p.id} initial={p.is_favourite} className="shrink-0 border border-line" />
         </div>
         <Link href={`/item/${p.slug}`} className="line-clamp-2 shrink-0 text-[15px] font-medium leading-snug hover:text-brand-700 sm:text-base">{p.title}</Link>
