@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import clsx from "clsx";
-import { Bell, CalendarClock, Camera, ChevronRight, Copy, Handshake, Heart, KeyRound, Loader2, Mail, MessageCircle, Package, Phone, Store, Trash2 } from "lucide-react";
+import { Bell, CalendarClock, Camera, ChevronRight, Copy, Download, Handshake, Heart, KeyRound, Loader2, Mail, MessageCircle, Package, Phone, Store, Trash2 } from "lucide-react";
 import { RequireAuth } from "@/components/require-auth";
 import { useAuth } from "@/components/auth-provider";
-import { Alert, Badge, Button, Input, useToast } from "@/components/ui";
-import { http, errorMessage } from "@/lib/api";
+import { Alert, Badge, Button, Input, Modal, useToast } from "@/components/ui";
+import { http, errorMessage, setAccessToken } from "@/lib/api";
 import { StateCitySelect } from "@/components/state-city-select";
 import type { User } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
@@ -330,6 +330,81 @@ const LINKS = [
   { href: "/account/notifications", icon: Bell, label: "Notification settings", sub: "Email, SMS & in-app" },
 ];
 
+type Blocker = { code: string; message: string };
+
+/** NDPA data access and account deletion (also required by the App Store and Google Play). */
+function YourData({ user }: { user: User }) {
+  const toast = useToast();
+  const [exporting, setExporting] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [blockers, setBlockers] = useState<Blocker[] | null>(null);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  // Google-linked accounts may have no password; the server accepts the typed confirmation alone for them.
+  const googleOnly = !!user.google_linked;
+
+  async function download() {
+    setExporting(true);
+    try {
+      const data = await http.get<unknown>("/users/me/export");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const a = Object.assign(document.createElement("a"), { href: url, download: `goodsng-my-data-${new Date().toISOString().slice(0, 10)}.json` });
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { toast(errorMessage(e), "bad"); } finally { setExporting(false); }
+  }
+
+  async function start() {
+    setOpen(true); setBlockers(null); setPassword(""); setConfirm("");
+    try { setBlockers((await http.get<{ blockers: Blocker[] }>("/users/me/deletion-check")).blockers); }
+    catch (e) { toast(errorMessage(e), "bad"); setOpen(false); }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await http.post("/users/me/delete", { confirm, password: password || null });
+      setAccessToken(null);
+      // A full page load to the home page: clearing the user first would make this page redirect to sign-in.
+      window.location.replace("/?account_deleted=1");
+    } catch (e) { toast(errorMessage(e), "bad"); } finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted">Download a copy of everything Goods.ng holds about you — account, orders, messages, listings and more.</p>
+        <Button variant="outline" size="sm" className="shrink-0 self-start sm:self-auto" loading={exporting} onClick={download}><Download className="size-4" /> Download my data</Button>
+      </div>
+      <div className="flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted">Permanently delete your account{user.seller ? ", your store and all your listings" : ""}. This can&apos;t be undone.</p>
+        <Button variant="danger" size="sm" className="shrink-0 self-start sm:self-auto" onClick={start}><Trash2 className="size-4" /> Delete account</Button>
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title="Delete your account?" footer={blockers && !blockers.length ? (
+        <>
+          <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="danger" loading={busy} disabled={confirm.trim().toUpperCase() !== "DELETE" || (!googleOnly && !password)} onClick={remove}>Delete permanently</Button>
+        </>
+      ) : <Button variant="ghost" onClick={() => setOpen(false)}>Close</Button>}>
+        {blockers === null ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> Checking your account…</p>
+          : blockers.length ? (
+            <Alert tone="warn" title="Finish these first">
+              <ul className="list-disc space-y-1 pl-4">{blockers.map((b) => <li key={b.code}>{b.message}</li>)}</ul>
+            </Alert>
+          ) : (
+            <div className="space-y-3 text-sm">
+              <p>We&apos;ll remove your name, contact details, photo{user.seller ? ", store and listings" : ""} and sign you out everywhere. You won&apos;t be able to sign in again.</p>
+              <p className="text-muted">We keep records the law requires — orders, payments and payouts — and seller ID and fraud records, as explained in our <Link href="/privacy" className="underline">Privacy Policy</Link>. Download your data first if you want a copy.</p>
+              <Input label={googleOnly ? "Your password (leave blank if you only sign in with Google)" : "Your password"} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input label='Type DELETE to confirm' value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            </div>
+          )}
+      </Modal>
+    </>
+  );
+}
+
 export default function AccountPage() {
   return (
     <RequireAuth>
@@ -357,6 +432,7 @@ export default function AccountPage() {
           <section className="card space-y-3 p-5"><h2 className="font-semibold">Email address</h2><EmailVerify user={user} /></section>
           <section className="card space-y-3 p-5"><h2 className="font-semibold">Phone number</h2><PhoneVerify user={user} /></section>
           <section className="card space-y-3 p-5"><h2 className="font-semibold">Two-factor authentication</h2><TwoFactor user={user} /></section>
+          {user.account_type !== "staff" && <section id="your-data" className="card space-y-3 p-5"><h2 className="font-semibold">Your data &amp; account</h2><YourData user={user} /></section>}
         </div>
       )}
     </RequireAuth>
