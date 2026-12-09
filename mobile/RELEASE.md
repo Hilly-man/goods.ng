@@ -62,3 +62,11 @@ must always increase.
   URL `https://goods.ng/account#your-data`.
 - A demo buyer and seller account for the reviewers.
 - Test on real phones: sign-up, phone OTP, listing with camera photos, checkout, chat, verification.
+
+## Sign in with Google
+
+See "Sign in with Google" in `docs/DEPLOYMENT.md`. In short: create iOS and Android OAuth clients in Google Cloud
+(Android needs the SHA-1 of `upload-keystore.jks`: `keytool -list -v -keystore ~/upload-keystore.jks`), set
+`GOOGLE_REVERSED_CLIENT_ID` in `ios/Flutter/GoogleSignIn.xcconfig`, and build with
+`--dart-define=GOOGLE_IOS_CLIENT_ID=...`. Against a development server with no Google keys, the button shows a
+labelled TEST screen instead.
