@@ -130,21 +130,27 @@ class SlashedPrice extends StatelessWidget {
     final was = num.tryParse(compareAtPrice ?? '');
     final now = num.tryParse(price) ?? 0;
     if (was == null || was <= now) return PriceText(price, size: size);
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 6,
-      runSpacing: 2,
+    // One line only: cards in fixed-height grids have no room for a second.
+    return Row(
       children: [
-        PriceText(price, size: size, color: Brand.danger),
-        Text(
-          money(compareAtPrice!),
-          style: TextStyle(
-            fontSize: size * 0.72,
-            color: Brand.muted,
-            decoration: TextDecoration.lineThrough,
+        Flexible(
+          child: PriceText(price, size: size, color: Brand.danger),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            money(compareAtPrice!),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: size * 0.72,
+              color: Brand.muted,
+              decoration: TextDecoration.lineThrough,
+            ),
           ),
         ),
-        if ((discountPercent ?? 0) > 0)
+        if ((discountPercent ?? 0) > 0) ...[
+          const SizedBox(width: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
             decoration: BoxDecoration(
@@ -160,6 +166,7 @@ class SlashedPrice extends StatelessWidget {
               ),
             ),
           ),
+        ],
       ],
     );
   }
