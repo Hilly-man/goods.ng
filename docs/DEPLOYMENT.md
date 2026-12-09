@@ -122,6 +122,10 @@ The Mono secret key is used only by the API. Never prefix it with `NEXT_PUBLIC_`
 3. Configure the OAuth consent screen (app name Goods.ng, support email, privacy policy and terms URLs; scopes `openid email profile`) and publish it.
 4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the API only — never as `NEXT_PUBLIC_*`.
 
+**Mobile app.** The app uses Google's native sign-in sheet and sends the ID token to `POST /api/v1/auth/google/mobile`, which checks its signature, issuer, expiry and audience. In the same Google Cloud project also create:
+- an **iOS** OAuth client (bundle ID `ng.goods.goodsNgMobile`): set `GOOGLE_IOS_CLIENT_ID` on the API, build the app with `--dart-define=GOOGLE_IOS_CLIENT_ID=<it>`, and put its reversed form in `mobile/ios/Flutter/GoogleSignIn.xcconfig`;
+- an **Android** OAuth client (package name + the SHA-1 of your release keystore, and of the debug keystore for testing). Nothing to configure in the app: it asks the API for the web client ID and uses it as `serverClientId`.
+
 Without these, development/test use a clearly-labelled mock consent screen and staging/production hide the button. Staff accounts cannot use Google sign-in; accounts with 2FA still have to enter their code.
 
 ## "I'm not a robot" check on sign-in

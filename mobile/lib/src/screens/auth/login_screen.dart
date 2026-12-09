@@ -5,6 +5,7 @@ import '../../core/api_exception.dart';
 import '../../state/auth_controller.dart';
 import '../../theme.dart';
 import 'forgot_password_screen.dart';
+import 'google_sign_in_button.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -211,6 +212,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 )
                               : const Text('Sign in'),
+                        ),
+                        GoogleSignInButton(
+                          onSignedIn: () {
+                            if (!widget.embedded) Navigator.of(context).pop();
+                          },
+                          onMfaRequired: _promptMfa,
+                          onError: (m) => setState(() => _error = m),
                         ),
                         const SizedBox(height: 14),
                         Text.rich(

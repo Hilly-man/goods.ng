@@ -18,7 +18,7 @@ def _google(client, email, name="Ada Okafor", next_="/saved", tamper_nonce=False
 
 
 def test_config_reports_mock_in_test(client):
-    assert client.get(f"{G}/config").json() == {"enabled": True, "mock": True}
+    assert client.get(f"{G}/config").json() == {"enabled": True, "mock": True, "server_client_id": None}
 
 
 def test_new_google_user_is_created_signed_in_and_redirected(client):

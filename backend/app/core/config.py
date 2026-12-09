@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # and staging/production hide the button.
     google_client_id: str | None = None
     google_client_secret: str | None = None
+    # Mobile apps sign in with Google natively and send the ID token. Its audience is the iOS client ID
+    # (iOS) or the web client ID above (Android, via serverClientId). Comma-separated in the environment.
+    google_ios_client_id: str | None = None
     # "I'm not a robot" check on sign-in for devices that haven't signed in within 24h (or after failed attempts).
     # recaptcha = Google reCAPTCHA v2 checkbox · turnstile = Cloudflare Turnstile · mock = dev-only · off = disabled
     captcha_provider: Literal["off", "mock", "recaptcha", "turnstile"] = "mock"

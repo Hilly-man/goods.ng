@@ -92,6 +92,24 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Sign in (or sign up) with the ID token from Google's sign-in sheet.
+  Future<void> loginWithGoogle(String idToken) async {
+    _setBusy(true);
+    try {
+      final data = await api.post(
+        '/auth/google/mobile',
+        body: {'id_token': idToken},
+      );
+      final map = asMap(data);
+      if (map['mfa_required'] == true) {
+        throw MfaRequiredException((map['mfa_ticket'] ?? '').toString());
+      }
+      await _applySession(map);
+    } finally {
+      _setBusy(false);
+    }
+  }
+
   Future<void> verifyMfa(String ticket, String code) async {
     _setBusy(true);
     try {

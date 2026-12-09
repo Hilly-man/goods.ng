@@ -5,6 +5,7 @@ import '../../core/api_exception.dart';
 import '../../state/auth_controller.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import 'google_sign_in_button.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -204,6 +205,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   ),
                                 )
                               : const Text('Create account'),
+                        ),
+                        GoogleSignInButton(
+                          onSignedIn: () {
+                            showSnack(context, 'Welcome to Goods.ng!');
+                            Navigator.of(context).pop();
+                          },
+                          onMfaRequired: (_) async => setState(
+                            () => _error =
+                                'This account uses two-factor authentication. Please sign in instead.',
+                          ),
+                          onError: (m) => setState(() => _error = m),
                         ),
                         const SizedBox(height: 12),
                         Text.rich(
