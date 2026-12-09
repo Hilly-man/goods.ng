@@ -16,6 +16,7 @@ os.environ["LOCAL_MEDIA_DIR"] = "/tmp/goodsng-test-media"
 # otherwise leak test-database data into the dev app, and vice versa).
 os.environ["REDIS_URL"] = ""
 os.environ["RATE_LIMIT_PER_MINUTE"] = "100000"
+os.environ["ANTIVIRUS_PROVIDER"] = "mock"
 
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402

@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.integrations.antivirus import scan_bytes
 
 Image.MAX_IMAGE_PIXELS = 40_000_000  # decompression-bomb guard
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
@@ -114,6 +115,7 @@ def get_storage():
 def _load(data: bytes) -> Image.Image:
     if len(data) > settings.max_upload_mb * 1024 * 1024:
         raise AppError(f"Image exceeds {settings.max_upload_mb}MB limit", code="file_too_large")
+    scan_bytes(data)  # before Pillow ever parses it
     try:
         probe = Image.open(io.BytesIO(data))
         probe.verify()

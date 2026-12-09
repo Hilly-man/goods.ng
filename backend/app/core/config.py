@@ -92,6 +92,13 @@ class Settings(BaseSettings):
     resend_api_key: str | None = None
     resend_from: str | None = None
 
+    # Upload malware scanning
+    antivirus_provider: Literal["off", "mock", "clamav"] = "off"
+    clamav_host: str = "127.0.0.1"
+    clamav_port: int = 3310
+    clamav_socket: str | None = None
+    clamav_timeout_seconds: float = 15.0
+
     # Storage
     storage_backend: Literal["local", "s3", "vercel-blob"] = "local"
     local_media_dir: str = "media"
@@ -206,6 +213,8 @@ class Settings(BaseSettings):
                 problems.append("DATABASE_URL must use sslmode=require (or verify-full) in production")
             if self.storage_backend != "s3":
                 problems.append("STORAGE_BACKEND=s3 is required in production")
+            if self.antivirus_provider != "clamav":
+                problems.append("ANTIVIRUS_PROVIDER must be 'clamav' in production (scan uploads)")
             if not self.redis_url:
                 problems.append("REDIS_URL is required in production (shared rate limiting and cache)")
             if self.payment_provider == "mock":
