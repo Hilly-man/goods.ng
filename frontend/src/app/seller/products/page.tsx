@@ -92,7 +92,7 @@ function List() {
                 <div className="size-16 shrink-0 overflow-hidden rounded-lg"><ProductThumb src={p.thumb_url} alt={p.title} categorySlug={p.category.slug} /></div>
                 <div className="min-w-0">
                   <Link href={`/item/${p.slug}`} className="line-clamp-1 font-medium hover:text-brand-700">{p.title}</Link>
-                  <p className="text-sm font-semibold text-brand-800">{naira(p.price)} <span className="font-normal text-muted">· {p.quantity} in stock</span></p>
+                  <p className="text-sm font-semibold text-brand-600">{naira(p.price)} <span className="font-normal text-muted">· {p.quantity} in stock</span></p>
                   <p className="flex flex-wrap gap-3 text-xs text-muted">
                     <span className="inline-flex items-center gap-1"><Eye className="size-3" />{p.views_count}</span>
                     <span className="inline-flex items-center gap-1"><MessageCircle className="size-3" />{p.enquiries_count}</span>

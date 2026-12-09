@@ -284,7 +284,7 @@ async function Content({ params }: Params) {
         <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
           <div id="actions" className="scroll-mt-20 rounded-2xl border border-line bg-white p-4 sm:p-5">
             <div className="flex items-baseline justify-between gap-3">
-              <div className="text-2xl font-extrabold text-brand-800 sm:text-3xl">{naira(p.price)}</div>
+              <div className="text-2xl font-extrabold text-brand-600 sm:text-3xl">{naira(p.price)}</div>
               <span className="rounded bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted">{p.negotiable ? "Negotiable" : "Fixed price"}</span>
             </div>
             {p.compare_at_price && p.discount_percent && (
@@ -354,7 +354,7 @@ async function Content({ params }: Params) {
       {/* Mobile: keep price and the primary action within thumb reach. */}
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-extrabold leading-tight text-brand-800">{naira(p.price)}</p>
+          <p className="truncate text-lg font-extrabold leading-tight text-brand-600">{naira(p.price)}</p>
           <p className="flex items-center gap-1.5 truncate text-[11px] text-muted">
             <SlashedPrice was={p.compare_at_price} percent={p.discount_percent} badge={false} />
             {p.negotiable ? "Negotiable" : "Fixed price"}

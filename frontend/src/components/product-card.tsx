@@ -78,7 +78,7 @@ export function ProductCard({ p, eager, compact, placement = "search", masonry =
       <FavouriteButton productId={p.id} initial={p.is_favourite} className={clsx("absolute right-2 top-2", compact && "max-sm:right-1 max-sm:top-1 max-sm:size-7")} />
       <div className={clsx("flex flex-1 flex-col", compact ? "p-2 sm:p-3" : "p-2.5 sm:p-3")}>
         <div className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className={clsx("font-bold text-brand-800 sm:text-base", compact ? "text-[13px]" : "text-[15px]")}>{naira(p.price)}</span>
+          <span className={clsx("font-bold text-brand-600 sm:text-base", compact ? "text-[13px]" : "text-[15px]")}>{naira(p.price)}</span>
           <SlashedPrice was={p.compare_at_price} percent={p.discount_percent} className="text-[11px]" />
         </div>
         <Link href={`/item/${p.slug}`} className={clsx("mt-0.5 line-clamp-2 leading-snug text-ink hover:text-brand-700 sm:text-sm", compact ? "text-xs" : "text-[13px]")}>
