@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'account_data_screen.dart';
+
 import '../config.dart';
 import '../core/formatters.dart';
 import '../navigation.dart';
@@ -125,6 +127,13 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.shield_outlined,
               label: 'Security',
               onTap: () => _showSecurity(context),
+            ),
+            _MenuRow(
+              icon: Icons.manage_accounts_outlined,
+              label: 'Your data & account',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AccountDataScreen()),
+              ),
             ),
             _MenuRow(
               icon: Icons.support_agent_rounded,

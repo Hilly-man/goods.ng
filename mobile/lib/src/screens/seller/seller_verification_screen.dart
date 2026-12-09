@@ -22,8 +22,13 @@ class SellerVerificationScreen extends StatefulWidget {
 
 class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
   Map<String, dynamic>? _data;
+  Map<String, dynamic>? _seller;
   bool _loading = true;
   bool _submitting = false;
+  bool _switching = false;
+  // The seller confirms the document is theirs and accepts it may be shared with law enforcement
+  // if fraud is suspected. The server refuses submissions without it.
+  bool _consent = false;
   String? _error;
   XFile? _file;
   String _level = 'identity_verified';
@@ -59,13 +64,21 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
       _error = null;
     });
     try {
-      final data = await context.read<ApiClient>().getJson(
-        '/sellers/me/verification',
-      );
+      final api = context.read<ApiClient>();
+      final data = await api.getJson('/sellers/me/verification');
+      final seller = await api.getJson('/sellers/me');
       if (mounted) {
         setState(() {
           _data = data;
+          _seller = seller;
           _loading = false;
+          final level = asString(data['current_level']) ?? 'unverified';
+          // Businesses verify the owner first, then the business; individuals only ever verify themselves.
+          _level =
+              _isBusiness && isVerified(level) && level != 'business_verified'
+              ? 'business_verified'
+              : 'identity_verified';
+          _documentType = _level == 'business_verified' ? 'cac' : 'nin';
         });
       }
     } on ApiException catch (e) {
@@ -75,6 +88,25 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
           _loading = false;
         });
       }
+    }
+  }
+
+  bool get _isBusiness => asString(_seller?['seller_type']) == 'business';
+
+  Future<void> _switchToBusiness() async {
+    setState(() => _switching = true);
+    try {
+      await context.read<ApiClient>().patch(
+        '/sellers/me',
+        body: {'seller_type': 'business'},
+      );
+      if (!mounted) return;
+      showSnack(context, 'You are now a business seller.');
+      _load();
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _switching = false);
     }
   }
 
@@ -97,6 +129,10 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
       showSnack(context, 'Attach a photo of the document', error: true);
       return;
     }
+    if (!_consent) {
+      showSnack(context, 'Tick the confirmation box to continue', error: true);
+      return;
+    }
     if (_level == 'business_verified' && _documentType != 'cac') {
       showSnack(
         context,
@@ -113,6 +149,7 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
           'level': _level,
           'document_type': _documentType,
           'document_number': _number.text.trim(),
+          'consent': 'true',
           if (_businessName.text.trim().isNotEmpty &&
               _level == 'business_verified')
             'business_name': _businessName.text.trim(),
@@ -123,6 +160,7 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
       if (!mounted) return;
       showSnack(context, 'Verification submitted. Our team will review it.');
       _file = null;
+      _consent = false;
       _number.clear();
       _businessName.clear();
       _load();
@@ -229,10 +267,10 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
                                   color: Brand.muted,
                                 ),
                               ),
-                              if ((asString(request['review_note']) ?? '')
+                              if ((asString(request['review_notes']) ?? '')
                                   .isNotEmpty)
                                 Text(
-                                  asString(request['review_note'])!,
+                                  asString(request['review_notes'])!,
                                   style: const TextStyle(
                                     fontSize: 11,
                                     color: Brand.muted,
@@ -263,38 +301,57 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
                     height: 1.4,
                   ),
                 )
+              : (level == 'business_verified' ||
+                    (!_isBusiness && isVerified(level)))
+              ? const Text(
+                  'You are fully verified. Buyers see your Verified badge and your contact details.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Brand.muted,
+                    height: 1.4,
+                  ),
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Verify your identity to unlock more trust and selling features. Business verification requires a CAC document. '
-                      'Your phone number must be verified first.',
-                      style: TextStyle(
+                    Text(
+                      _isBusiness
+                          ? 'Business sellers verify in two steps: first yourself as the owner with a personal ID, '
+                                'then your business with its CAC registration. Your phone number must be verified first.'
+                          : 'You are selling as an individual: verifying your personal ID earns the Verified badge, shows '
+                                'your contact details to buyers and lets you withdraw earnings. Your phone number must be verified first.',
+                      style: const TextStyle(
                         fontSize: 12,
                         color: Brand.muted,
                         height: 1.45,
                       ),
                     ),
                     const SizedBox(height: 12),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                          value: 'identity_verified',
-                          label: Text('Identity'),
-                        ),
-                        ButtonSegment(
-                          value: 'business_verified',
-                          label: Text('Business'),
-                        ),
-                      ],
-                      selected: {_level},
-                      onSelectionChanged: (value) => setState(() {
-                        _level = value.first;
-                        if (_level == 'business_verified') {
-                          _documentType = 'cac';
-                        }
-                      }),
-                    ),
+                    if (_isBusiness)
+                      SegmentedButton<String>(
+                        segments: [
+                          ButtonSegment(
+                            value: 'identity_verified',
+                            label: const Text('1 · Owner ID'),
+                            enabled: !isVerified(level),
+                          ),
+                          ButtonSegment(
+                            value: 'business_verified',
+                            label: const Text('2 · Business'),
+                            // The owner's personal ID must be approved before the business can be verified.
+                            enabled:
+                                isVerified(level) &&
+                                level != 'business_verified',
+                          ),
+                        ],
+                        selected: {_level},
+                        onSelectionChanged: (value) => setState(() {
+                          _level = value.first;
+                          if (_level == 'business_verified') {
+                            _documentType = 'cac';
+                          }
+                        }),
+                      ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: _documentType,
@@ -382,9 +439,23 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
+                    CheckboxListTile(
+                      value: _consent,
+                      onChanged: (v) => setState(() => _consent = v ?? false),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        '${_level == 'business_verified' ? 'I confirm this registration belongs to a business I own or am authorised to represent, and the details are true.' : 'I confirm this is my own ID and the details match my Goods.ng account.'} '
+                        'I understand Goods.ng checks documents to keep scammers off the platform, and may share them with '
+                        'law enforcement (such as the Police or EFCC) if fraud is suspected.',
+                        style: const TextStyle(fontSize: 12, height: 1.4),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     FilledButton(
-                      onPressed: _submitting ? null : _submit,
+                      onPressed: _submitting || !_consent ? null : _submit,
                       child: _submitting
                           ? const SizedBox(
                               width: 20,
@@ -399,6 +470,28 @@ class _SellerVerificationScreenState extends State<SellerVerificationScreen> {
                   ],
                 ),
         ),
+        if (!_isBusiness && level != 'business_verified')
+          SellerSection(
+            title: 'Registered a business?',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Switch to a business seller account to add CAC business verification after your personal verification.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Brand.muted,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: _switching ? null : _switchToBusiness,
+                  child: Text(_switching ? 'Switching…' : 'Switch to business'),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
