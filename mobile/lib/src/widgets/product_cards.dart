@@ -202,7 +202,12 @@ class _ProductGridCardState extends State<ProductGridCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    PriceText(p.price, size: compact ? 13 : 15),
+                    SlashedPrice(
+                      price: p.price,
+                      compareAtPrice: p.compareAtPrice,
+                      discountPercent: p.discountPercent,
+                      size: compact ? 13 : 15,
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       p.title,
@@ -270,9 +275,7 @@ class _ProductGridCardState extends State<ProductGridCard> {
                           ),
                       ],
                     ),
-                    if (!compact &&
-                        (isVerified(p.seller.verificationLevel) ||
-                            p.seller.isPremium)) ...[
+                    if (!compact) ...[
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 4,
@@ -451,7 +454,14 @@ class _ProductRowState extends State<ProductRow> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: PriceText(p.price, size: 18)),
+                          Expanded(
+                            child: SlashedPrice(
+                              price: p.price,
+                              compareAtPrice: p.compareAtPrice,
+                              discountPercent: p.discountPercent,
+                              size: 18,
+                            ),
+                          ),
                           _HeartButton(
                             selected: _favourite,
                             onPressed: () async {

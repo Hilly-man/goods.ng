@@ -159,11 +159,13 @@ class AuthController extends ChangeNotifier {
     String? description,
     String? address,
     String? businessPhone,
+    String sellerType = 'individual',
   }) async {
     await api.post(
       '/sellers',
       body: {
         'store_name': storeName.trim(),
+        'seller_type': sellerType,
         'state': state,
         'city': city.trim(),
         if (description != null && description.trim().isNotEmpty)

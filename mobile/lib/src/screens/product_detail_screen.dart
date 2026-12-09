@@ -600,6 +600,13 @@ class _Gallery extends StatelessWidget {
                           bg: Color(0xF2FFFFFF),
                           fg: Brand.brand800,
                           icon: Icons.verified_rounded,
+                        )
+                      else
+                        const _GalleryBadge(
+                          label: 'Not verified',
+                          bg: Brand.amber50,
+                          fg: Brand.amber800,
+                          icon: Icons.gpp_maybe_outlined,
                         ),
                     ],
                   ),
@@ -954,6 +961,26 @@ class _Article extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
+                if (!isVerified(p.seller.verificationLevel)) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Brand.amber50,
+                      border: Border.all(color: Brand.amber200),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      "This seller hasn't verified their identity yet, so their phone and WhatsApp are hidden. "
+                      'Chat here and pay with Protected Checkout so your money is held until you receive the item.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Brand.amber900,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 MetaText(
                   '${p.seller.city ?? ''}${p.seller.city != null ? ', ' : ''}${p.seller.state ?? ''}',
                   icon: Icons.location_on_outlined,
@@ -1413,7 +1440,12 @@ class _BottomBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                PriceText(product.price, size: 18),
+                SlashedPrice(
+                  price: product.price,
+                  compareAtPrice: product.compareAtPrice,
+                  discountPercent: product.discountPercent,
+                  size: 18,
+                ),
                 Text(
                   product.negotiable ? 'Negotiable' : 'Fixed price',
                   style: const TextStyle(fontSize: 11, color: Brand.muted),
