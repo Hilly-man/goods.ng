@@ -104,7 +104,7 @@ class PriceText extends StatelessWidget {
         fontSize: size,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
-        color: color ?? Brand.brand800,
+        color: color ?? Brand.brand600,
       ),
     );
   }
@@ -134,7 +134,7 @@ class SlashedPrice extends StatelessWidget {
     return Row(
       children: [
         Flexible(
-          child: PriceText(price, size: size, color: Brand.danger),
+          child: PriceText(price, size: size),
         ),
         const SizedBox(width: 6),
         Flexible(
