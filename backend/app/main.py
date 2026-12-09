@@ -19,7 +19,7 @@ from app.core.monitoring import init_monitoring
 ROUTERS = [
     "auth", "users", "sellers", "categories", "products", "subscriptions", "messaging", "negotiation",
     "payments", "orders", "promotions", "bnpl", "reviews", "notifications", "admin", "staff", "stats", "recommendations", "ads",
-    "marketing", "wallet",
+    "marketing", "wallet", "banners",
 ]
 
 

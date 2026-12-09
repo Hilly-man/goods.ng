@@ -385,3 +385,18 @@ export interface Facets {
     items: { slug: string; name: string; count: number }[];
   };
 }
+
+export interface HomeBanner {
+  id: string;
+  eyebrow: string | null;
+  title: string;
+  body: string | null;
+  cta_label: string | null;
+  link_url: string;
+  theme: "forest" | "lime" | "light";
+  image_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
