@@ -116,6 +116,8 @@ class SearchScreen extends StatefulWidget {
     this.initialVerified = false,
     this.initialSort = 'relevance',
     this.embedded = false,
+    this.initialState,
+    this.initialCity,
   });
 
   final String initialQuery;
@@ -124,6 +126,8 @@ class SearchScreen extends StatefulWidget {
   final bool initialVerified;
   final String initialSort;
   final bool embedded;
+  final String? initialState;
+  final String? initialCity;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -135,6 +139,8 @@ class _SearchScreenState extends State<SearchScreen> {
     premium: widget.initialPremium,
     verified: widget.initialVerified,
     sort: widget.initialSort,
+    state: widget.initialState,
+    city: widget.initialCity,
   );
   late String _query = widget.initialQuery;
 
@@ -274,6 +280,19 @@ class _SearchScreenState extends State<SearchScreen> {
           initialQuery: _query,
           onSearchSubmitted: (q) {
             setState(() => _query = q);
+            _search();
+          },
+          locationState: _filters.state,
+          locationCity: _filters.city,
+          onLocationChanged: (loc) {
+            setState(
+              () => _filters = _filters.copyWith(
+                state: loc.state,
+                city: loc.city,
+                clearState: loc.state == null,
+                clearCity: loc.city == null,
+              ),
+            );
             _search();
           },
         ),

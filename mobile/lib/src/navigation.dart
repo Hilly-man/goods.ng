@@ -28,10 +28,21 @@ Future<void> openChat(BuildContext context, String conversationId) {
   );
 }
 
-Future<void> openSearch(BuildContext context, {String query = ''}) {
-  return Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => SearchScreen(initialQuery: query)));
+Future<void> openSearch(
+  BuildContext context, {
+  String query = '',
+  String? state,
+  String? city,
+}) {
+  return Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => SearchScreen(
+        initialQuery: query,
+        initialState: state,
+        initialCity: city,
+      ),
+    ),
+  );
 }
 
 Future<void> openOrders(BuildContext context, {bool seller = false}) {
