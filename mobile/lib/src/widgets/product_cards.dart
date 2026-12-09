@@ -98,6 +98,13 @@ class _ProductGridCardState extends State<ProductGridCard> {
                   fit: StackFit.expand,
                   children: [
                     AppImage(url: p.thumbUrl, fit: BoxFit.cover),
+                    if (!(widget.masonry && !compact) &&
+                        !isVerified(p.seller.verificationLevel))
+                      const Positioned(
+                        left: 6,
+                        bottom: 6,
+                        child: VerifiedBadge(compact: true),
+                      ),
                     Positioned(
                       left: 8,
                       top: 8,
@@ -233,7 +240,11 @@ class _ProductGridCardState extends State<ProductGridCard> {
                         ),
                       ),
                     ],
-                    if (!compact) ...[
+                    // Fixed-height grids get the "Not verified" label on the photo instead (no extra height).
+                    if (!compact &&
+                        (widget.masonry ||
+                            isVerified(p.seller.verificationLevel) ||
+                            p.seller.isPremium)) ...[
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 4,
