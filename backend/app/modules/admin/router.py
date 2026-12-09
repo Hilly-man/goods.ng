@@ -842,12 +842,15 @@ def disputes(db: DB, status: str | None = None, params: PageParams = Depends(), 
     return paginate(db, stmt.order_by(Dispute.created_at), params, lambda d: {
         "id": str(d.id), "order_id": str(d.order_id), "order_number": d.order.order_number, "status": d.status,
         "reason": d.reason, "opened_by": d.opened_by_role, "description": d.description,
-        "amount": f"{d.order.total:.2f}", "created_at": d.created_at})
+        "amount": f"{d.order.total:.2f}",
+        "seller_amount": f"{d.order.escrow.seller_amount:.2f}" if d.order.escrow else "0.00",
+        "payment_method": d.order.payment_method, "created_at": d.created_at})
 
 
 class ResolveIn(BaseModel):
-    outcome: Literal["release_to_seller", "refund_buyer", "cancel"]
+    outcome: Literal["release_to_seller", "refund_buyer", "partial_refund", "cancel"]
     notes: str = Field(min_length=10, max_length=2000)
+    refund_amount: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
 
 
 @router.post("/disputes/{dispute_id}/review")
@@ -863,8 +866,8 @@ def mark_under_review(dispute_id: uuid.UUID, request: Request, db: DB, admin: Us
 
 @router.post("/disputes/{dispute_id}/resolve")
 def resolve(dispute_id: uuid.UUID, data: ResolveIn, request: Request, db: DB, admin: User = perm(P.DISPUTES_RESOLVE)):
-    audit(db, admin, "dispute.resolve", "dispute", dispute_id, data.model_dump(), client_ip(request))
-    d = orders.resolve_dispute(db, admin, dispute_id, data.outcome, data.notes)
+    audit(db, admin, "dispute.resolve", "dispute", dispute_id, data.model_dump(mode="json"), client_ip(request))
+    d = orders.resolve_dispute(db, admin, dispute_id, data.outcome, data.notes, data.refund_amount)
     return {"id": str(d.id), "status": d.status}
 
 

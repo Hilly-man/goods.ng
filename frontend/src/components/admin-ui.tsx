@@ -139,7 +139,7 @@ export function FilterChips<T extends string>({ value, onChange, options, label 
   );
 }
 
-const GOOD = new Set(["active", "success", "completed", "published", "approved", "accepted", "resolved_buyer", "resolved_seller", "actioned", "consented"]);
+const GOOD = new Set(["active", "success", "completed", "published", "approved", "accepted", "resolved_buyer", "resolved_seller", "resolved_split", "actioned", "consented"]);
 const WARN = new Set(["pending", "pending_review", "pending_payment", "pending_approval", "awaiting_seller", "awaiting_buyer_confirmation", "processing", "initialized", "under_review", "open", "refund_pending", "dispatched", "delivered"]);
 const BAD = new Set(["rejected", "failed", "declined", "defaulted", "disputed", "hidden", "suspended", "cancelled", "abandoned", "expired"]);
 

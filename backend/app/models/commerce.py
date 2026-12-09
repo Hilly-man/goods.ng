@@ -2,7 +2,17 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -145,7 +155,10 @@ class WebhookEvent(UUIDPk, Base):
 
 class EscrowTransaction(UUIDPk, Timestamps, Base):
     __tablename__ = "escrow_transactions"
-    __table_args__ = (CheckConstraint("amount = seller_amount + platform_amount", name="split_consistent"),)
+    __table_args__ = (
+        CheckConstraint("amount = seller_amount + platform_amount + refunded_amount", name="split_consistent"),
+        CheckConstraint("refunded_amount >= 0", name="refund_not_negative"),
+    )
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id"), unique=True)
     provider: Mapped[str] = mapped_column(String(30))
@@ -156,6 +169,8 @@ class EscrowTransaction(UUIDPk, Timestamps, Base):
     amount: Mapped[Decimal]  # total held
     seller_amount: Mapped[Decimal]
     platform_amount: Mapped[Decimal]  # commission + protection fee
+    # Returned to the buyer by a partial refund; comes out of seller_amount (which is reduced to match).
+    refunded_amount: Mapped[Decimal] = mapped_column(default=Decimal("0"), server_default="0")
     funded_at: Mapped[datetime | None]
     release_eligible_at: Mapped[datetime | None]  # auto-release time if buyer silent
     released_at: Mapped[datetime | None]
@@ -227,6 +242,7 @@ class Refund(UUIDPk, Timestamps, Base):
     payment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("payments.id"))
     dispute_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("disputes.id"))
     amount: Mapped[Decimal]
+    partial: Mapped[bool] = mapped_column(default=False, server_default=false())  # buyer gets part, seller the rest
     reason: Mapped[str] = mapped_column(String(300))
     status: Mapped[RefundStatus] = mapped_column(StrEnum(RefundStatus), default=RefundStatus.PENDING_APPROVAL)
     requested_by_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))

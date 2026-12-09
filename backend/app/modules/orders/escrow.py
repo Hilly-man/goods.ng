@@ -22,6 +22,7 @@ Guarantees (each one enforced in code and covered by tests):
 """
 
 from datetime import timedelta
+from decimal import Decimal
 
 from sqlalchemy import event, update
 from sqlalchemy.orm import Session
@@ -47,7 +48,7 @@ ALLOWED: dict[S, set[S]] = {
     S.AWAITING_BUYER_CONFIRMATION: {S.COMPLETED, S.DISPUTED},
     S.DISPUTED: {S.COMPLETED, S.REFUND_PENDING, S.AWAITING_SELLER, S.PROCESSING, S.DISPATCHED, S.DELIVERED,
                  S.AWAITING_BUYER_CONFIRMATION},
-    S.REFUND_PENDING: {S.REFUNDED},
+    S.REFUND_PENDING: {S.REFUNDED, S.COMPLETED},  # COMPLETED = partial refund, seller paid the rest
     S.COMPLETED: set(),
     S.REFUNDED: set(),
     S.CANCELLED: set(),
@@ -78,7 +79,8 @@ def _check_money(order: Order, esc: EscrowTransaction) -> None:
     if esc.amount != order.total or esc.amount <= 0:
         raise InvalidState("Escrow amount doesn't match the order total", code="escrow_amount_mismatch")
     if esc.seller_amount < 0 or esc.platform_amount < order.protection_fee \
-            or esc.seller_amount + esc.platform_amount != esc.amount:
+            or esc.refunded_amount < 0 \
+            or esc.seller_amount + esc.platform_amount + esc.refunded_amount != esc.amount:
         raise InvalidState("Escrow split doesn't add up", code="escrow_split_mismatch")
 
 
@@ -125,17 +127,33 @@ def mark_delivered(db: Session, order: Order, esc: EscrowTransaction, actor_id, 
 
 
 def release(db: Session, order: Order, esc: EscrowTransaction, *, actor_id=None, actor_role="system",
-            note: str | None = None) -> None:
-    """Release funds to seller. Only valid from delivery/confirmation/dispute states."""
+            note: str | None = None, buyer_refund: Decimal = Decimal("0")) -> None:
+    """Release funds to seller. Only valid from delivery/confirmation/dispute states.
+
+    `buyer_refund` > 0 settles a partial refund: that much goes back to the buyer out of the seller's
+    share (the platform's fees are unchanged) and the seller is paid the rest.
+    """
     _check_money(order, esc)
     if not esc.funded_at:
         raise InvalidState("Can't release funds that were never received", code="escrow_not_funded")
+    if buyer_refund < 0 or buyer_refund >= esc.seller_amount:
+        raise InvalidState("A partial refund must be less than the seller's share", code="invalid_refund_amount")
     transition(db, order, esc, S.COMPLETED, actor_id=actor_id, actor_role=actor_role, note=note)
-    get_escrow_provider().release(escrow_reference=esc.provider_escrow_ref, seller_amount=esc.seller_amount,
-                                  platform_amount=esc.platform_amount, seller_ref=str(order.seller_id))
-    ledger.post(db, key=f"escrow:{esc.id}:settle", kind="escrow_released", reference=order.order_number,
-                description=f"Funds released for order {order.order_number}",
+    provider = get_escrow_provider()
+    if buyer_refund > 0:
+        provider.refund(escrow_reference=esc.provider_escrow_ref, amount=buyer_refund, reason=note or "partial refund")
+        esc.seller_amount -= buyer_refund
+        esc.refunded_amount = buyer_refund
+        _check_money(order, esc)
+    provider.release(escrow_reference=esc.provider_escrow_ref, seller_amount=esc.seller_amount,
+                     platform_amount=esc.platform_amount, seller_ref=str(order.seller_id))
+    ledger.post(db, key=f"escrow:{esc.id}:settle",
+                kind="escrow_partially_refunded" if buyer_refund > 0 else "escrow_released",
+                reference=order.order_number,
+                description=(f"Partial refund of {buyer_refund} to buyer, rest released, for order {order.order_number}"
+                             if buyer_refund > 0 else f"Funds released for order {order.order_number}"),
                 legs=[ledger.debit(ledger.ESCROW_OBLIGATIONS, esc.amount),
+                      ledger.credit(ledger.ESCROW_HOLDING, buyer_refund),
                       ledger.credit(ledger.seller_payable(order.seller_id), esc.seller_amount),
                       ledger.credit(ledger.COMMISSION, esc.platform_amount - order.protection_fee),
                       ledger.credit(ledger.PROTECTION_FEES, order.protection_fee)])

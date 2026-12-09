@@ -34,7 +34,8 @@ export default function Page() {
       <p>Delivery is confirmed with a buyer-only PIN. The seller cannot mark an order delivered without the PIN or a verified carrier event. Integrated carrier partners are coming soon; private couriers remain seller-arranged.</p>
 
       <h2>4. Evidence and review</h2>
-      <p>Both parties can add messages and photo evidence (for example waybills, tracking, unboxing photos). Goods.ng reviews the evidence and decides to release funds to the seller, refund the buyer, or close the dispute.</p>
+      <p>Both parties can add messages and photo evidence (for example waybills, tracking, unboxing photos). Goods.ng reviews the evidence and decides to release funds to the seller, refund the buyer in full, refund the buyer in part, or close the dispute.</p>
+      <p>A <strong>partial refund</strong> suits cases such as minor damage where the buyer keeps the item: part of the price goes back to the buyer and the rest is paid to the seller. The refunded part comes out of the seller&apos;s share; it isn&apos;t available for Goods Flex orders. Every dispute refund, full or partial, is approved by a second Goods.ng reviewer before money moves.</p>
 
       <h2>5. Refund approval and timing</h2>
       <p>Refunds resulting from a dispute must be approved by a second, independent Goods.ng administrator before they are processed. Refunds are returned to the original payment method through our payment partner; timing depends on the bank or card issuer (typically 3–10 working days).</p>

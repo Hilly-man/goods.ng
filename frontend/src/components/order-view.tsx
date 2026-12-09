@@ -194,7 +194,7 @@ export function OrderView({ id, justPaid = false }: { id: string; justPaid?: boo
             {has("decline") && <Button block variant="ghost" className="text-red-600" onClick={() => setModal("decline")}>Decline & refund buyer</Button>}
             {has("cancel") && <Button block variant="ghost" onClick={() => setModal("cancel")}>Cancel order</Button>}
           </div>
-          {o.refunds.map((r) => <p key={r.id} className="mt-3 rounded-lg bg-canvas p-2.5 text-xs">Refund {naira(r.amount)} · {titleCase(r.status)}</p>)}
+          {o.refunds.map((r) => <p key={r.id} className="mt-3 rounded-lg bg-canvas p-2.5 text-xs">{r.partial ? "Partial refund" : "Refund"} {naira(r.amount)} · {titleCase(r.status)}{r.partial && r.status === "completed" ? (o.role === "seller" ? " · the rest was released to you" : " · the rest was paid to the seller") : ""}</p>)}
         </div>
       </aside>
 
