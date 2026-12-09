@@ -133,9 +133,7 @@ class SlashedPrice extends StatelessWidget {
     // One line only: cards in fixed-height grids have no room for a second.
     return Row(
       children: [
-        Flexible(
-          child: PriceText(price, size: size),
-        ),
+        Flexible(child: PriceText(price, size: size)),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
