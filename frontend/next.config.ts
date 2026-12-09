@@ -23,13 +23,19 @@ const ADS_SCRIPT = "https://connect.facebook.net https://www.googletagmanager.co
 const ADS_CONNECT = "https://www.facebook.com https://connect.facebook.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.doubleclick.net https://www.googleadservices.com";
 const ADS_IMG = "https://www.facebook.com https://*.google-analytics.com https://www.googletagmanager.com https://*.doubleclick.net https://www.google.com https://www.google.com.ng";
 
+// Error tracking: allow the browser to reach the Sentry ingest host named in the DSN, if any.
+let sentryOrigin = "";
+if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
+  sentryOrigin = new URL(process.env.NEXT_PUBLIC_SENTRY_DSN).origin;
+}
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://connect.mono.co ${CAPTCHA} ${ADS_SCRIPT}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https://connect.mono.co https://*.mono.co https://*.blob.vercel-storage.com${mediaOrigin ? ` ${mediaOrigin}` : ""} ${ADS_IMG}`,
   "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""} https://connect.mono.co https://*.mono.co https://api.withmono.com ${CAPTCHA} ${ADS_CONNECT}`,
+  `connect-src 'self'${isDev ? " ws: wss:" : ""} https://connect.mono.co https://*.mono.co https://api.withmono.com ${CAPTCHA} ${ADS_CONNECT}${sentryOrigin ? ` ${sentryOrigin}` : ""}`,
   `frame-src 'self' https://connect.mono.co https://link.mono.co ${CAPTCHA} https://www.facebook.com https://td.doubleclick.net`,
   "worker-src 'self' blob:",
   "object-src 'none'",
