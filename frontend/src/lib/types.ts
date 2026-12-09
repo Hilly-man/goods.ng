@@ -281,7 +281,7 @@ export interface OrderDetail extends Order {
     created_at: string;
     messages: { author_role: string; body: string; evidence_urls: string[]; created_at: string }[];
   }[];
-  refunds: { id: string; amount: Money; status: string; reason: string; created_at: string; completed_at: string | null }[];
+  refunds: { id: string; amount: Money; partial?: boolean; status: string; reason: string; created_at: string; completed_at: string | null }[];
   actions: string[];
   financing?: Record<string, string | null> | null;
 }

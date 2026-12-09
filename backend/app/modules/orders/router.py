@@ -137,7 +137,7 @@ def order_out(db, o: Order, role: str, detail: bool = False) -> dict:
                                      "created_at": m.created_at} for m in x.messages]}
                       for x in db.scalars(select(Dispute).where(Dispute.order_id == o.id)
                                           .order_by(Dispute.created_at)).all()],
-            refunds=[{"id": str(r.id), "amount": f"{r.amount:.2f}", "status": r.status, "reason": r.reason,
+            refunds=[{"id": str(r.id), "amount": f"{r.amount:.2f}", "partial": r.partial, "status": r.status, "reason": r.reason,
                       "created_at": r.created_at, "completed_at": r.completed_at}
                      for r in db.scalars(select(Refund).where(Refund.order_id == o.id)).all()],
             actions=_actions(o, role),
