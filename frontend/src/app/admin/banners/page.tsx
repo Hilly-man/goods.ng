@@ -161,7 +161,7 @@ export default function Page() {
 
       <p className="text-xs text-muted">
         Tip: two banners show side by side on computers and one at a time on phones, sliding automatically. Photos look best
-        wide (about 2:1, at least 1200 × 600) with the important part on the right, because the text sits on the left.
+        wide (about 3:1, at least 1200 × 400) with the important part on the right, because the text sits on the left.
       </p>
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} size="lg" title={editing === "new" ? "New banner" : "Edit banner"}

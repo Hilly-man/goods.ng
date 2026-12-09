@@ -38,7 +38,7 @@ export default function HomePage() {
               <Categories variant="tiles" />
             </Suspense>
           </div>
-          <Suspense fallback={<div className="skeleton h-40 rounded-2xl" />}>
+          <Suspense fallback={<div className="skeleton h-32 rounded-2xl" />}>
             <TrustStrip />
           </Suspense>
           <Suspense fallback={<FeedSkeleton />}>
