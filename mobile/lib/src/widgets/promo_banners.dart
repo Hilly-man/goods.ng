@@ -113,7 +113,7 @@ class _PromoBannerStripState extends State<PromoBannerStrip> {
   Widget build(BuildContext context) {
     if (widget.banners.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 230,
+      height: 158,
       child: PageView.builder(
         controller: _controller,
         itemCount: widget.banners.length,
@@ -185,12 +185,12 @@ class PromoBannerCard extends StatelessWidget {
         ],
         Text(
           b.title,
-          maxLines: 3,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 18,
+            fontSize: 16,
             fontWeight: FontWeight.w700,
-            height: 1.25,
+            height: 1.2,
             color: text,
           ),
         ),
@@ -198,13 +198,13 @@ class PromoBannerCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             b.body!,
-            maxLines: 3,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, height: 1.45, color: bodyColor),
+            style: TextStyle(fontSize: 12, height: 1.35, color: bodyColor),
           ),
         ],
         if ((b.ctaLabel ?? '').isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Row(
             children: [
               Flexible(
@@ -272,13 +272,16 @@ class PromoBannerCard extends StatelessWidget {
                       top: -30,
                       child: Icon(
                         watermark,
-                        size: 120,
+                        size: 96,
                         color: (text == Colors.white
                             ? Colors.white.withValues(alpha: 0.08)
                             : Brand.ink.withValues(alpha: 0.08)),
                       ),
                     ),
-                  Padding(padding: const EdgeInsets.all(20), child: content),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: content,
+                  ),
                 ],
               ),
             ),

@@ -28,22 +28,22 @@ export function PromoBanner({ banner: b, preview = false }: { banner: HomeBanner
           <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10" aria-hidden />
         </>
       ) : (
-        <BannerIcon link={b.link_url} className={clsx("absolute -right-4 -top-4 size-32", t.icon)} />
+        <BannerIcon link={b.link_url} className={clsx("absolute -right-3 -top-3 size-24", t.icon)} />
       )}
       <div className="relative">
         {b.eyebrow && <p className={clsx("text-xs font-bold uppercase tracking-wider", photo ? "text-accent-400" : t.eyebrow)}>{b.eyebrow}</p>}
-        <h2 className="mt-1 text-lg font-bold sm:text-xl">{b.title}</h2>
-        {b.body && <p className={clsx("mt-1 max-w-md text-sm", photo ? "text-white/85" : t.body)}>{b.body}</p>}
+        <h2 className="mt-0.5 line-clamp-2 text-base font-bold leading-snug sm:text-lg">{b.title}</h2>
+        {b.body && <p className={clsx("mt-1 line-clamp-2 max-w-md text-[13px] leading-snug", photo ? "text-white/85" : t.body)}>{b.body}</p>}
         {b.cta_label && (
-          <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold">
+          <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold">
             {b.cta_label} <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
           </span>
         )}
       </div>
     </>
   );
-  const cls = clsx("group relative flex h-full flex-col overflow-hidden rounded-2xl p-5",
-    photo ? "min-h-44 justify-end bg-brand-900 text-white" : t.box);
+  const cls = clsx("group relative flex h-full flex-col overflow-hidden rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4",
+    photo ? "min-h-32 justify-end bg-brand-900 text-white" : t.box);
   if (preview) return <div className={cls}>{inner}</div>;
   if (b.link_url.startsWith("https://")) {
     return <a href={b.link_url} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>;
