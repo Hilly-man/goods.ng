@@ -13,6 +13,7 @@ import '../widgets/brand_mark.dart';
 import '../widgets/app_image.dart';
 import '../widgets/common.dart';
 import '../widgets/product_cards.dart';
+import '../widgets/promo_banners.dart';
 import 'search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -25,6 +26,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   HomeFeed? _feed;
   List<Category> _categories = const [];
+  List<PromoBannerData> _banners = const [];
   bool _loading = true;
   String? _error;
 
@@ -51,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _categories = categories;
         _loading = false;
       });
+      _loadBanners(api);
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
@@ -59,6 +62,17 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
     }
+  }
+
+  /// Promo banners from Admin → Home banners. Optional: the built-in pair shows if the call fails.
+  Future<void> _loadBanners(ApiClient api) async {
+    List<PromoBannerData> banners;
+    try {
+      banners = PromoBannerData.listFrom(await api.get('/banners'));
+    } catch (_) {
+      banners = PromoBannerData.fallback;
+    }
+    if (mounted) setState(() => _banners = banners);
   }
 
   void _openSearch({
@@ -115,10 +129,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   onOpen: (c) => _openSearch(category: c.slug),
                 ),
               ),
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: _TrustStrip(),
-            ),
+            if (_banners.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: PromoBannerStrip(banners: _banners),
+              ),
             if (_feed!.featured.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 20, 12, 10),
@@ -380,250 +395,6 @@ IconData categoryIcon(String? icon, String slug) {
     'sprout' => Icons.eco_rounded,
     _ => Icons.inventory_2_outlined,
   };
-}
-
-class _TrustStrip extends StatefulWidget {
-  const _TrustStrip();
-
-  @override
-  State<_TrustStrip> createState() => _TrustStripState();
-}
-
-class _TrustStripState extends State<_TrustStrip> {
-  late final PageController _controller = PageController(
-    viewportFraction: 0.88,
-  );
-  Timer? _timer;
-  int _page = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!_controller.hasClients) return;
-      final next = (_page + 1) % 2;
-      _controller.animateToPage(
-        next,
-        duration: const Duration(milliseconds: 450),
-        curve: Curves.easeOutCubic,
-      );
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 250,
-      child: PageView(
-        controller: _controller,
-        onPageChanged: (i) => setState(() => _page = i),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: _TrustCard(
-              gradient: const [Brand.brand700, Brand.brand900],
-              watermark: Icons.verified_user_rounded,
-              eyebrow: 'BUYER PROTECTION',
-              eyebrowColor: Brand.accent400,
-              title: 'Your money is safeguarded until you confirm delivery',
-              body:
-                  'Pay with Goods.ng Protected Checkout. If the item doesn\u2019t arrive or isn\u2019t as described, we step in.',
-              link: 'Learn how it works',
-              onTap: () => _showInfo(
-                context,
-                'Buyer Protection',
-                'Protected Checkout holds your payment with our licensed escrow partner until you confirm delivery. '
-                    'If the item does not arrive or is not as described, open a dispute and our team will step in.',
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: _TrustCard(
-              gradient: const [Brand.accent400, Brand.accent500],
-              watermark: Icons.account_balance_wallet_rounded,
-              eyebrow: 'GOODS FLEX',
-              eyebrowColor: Brand.brand800,
-              textColor: Brand.ink,
-              bodyColor: Brand.ink.withValues(alpha: 0.75),
-              title: 'Buy now, pay in 3 or 6 monthly instalments',
-              body:
-                  'Pay 40% today, then spread the 60% balance over 3 or 6 months at 3% per month, subject to approval.',
-              link: 'Check eligibility',
-              onTap: () => _showInfo(
-                context,
-                'Goods Flex',
-                'Buy now and pay in 3 or 6 monthly instalments. Pay 40% today, then spread the balance at 3% per month. '
-                    'Financing is provided by our licensed lending partner and is subject to approval.',
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showInfo(BuildContext context, String title, String body) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (context) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          MediaQuery.paddingOf(context).bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              style: const TextStyle(
-                fontSize: 14,
-                height: 1.5,
-                color: Brand.muted,
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Got it'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TrustCard extends StatelessWidget {
-  const _TrustCard({
-    required this.gradient,
-    required this.watermark,
-    required this.eyebrow,
-    required this.eyebrowColor,
-    required this.title,
-    required this.body,
-    required this.link,
-    required this.onTap,
-    this.textColor = Colors.white,
-    this.bodyColor = const Color(0xCCFFFFFF),
-  });
-
-  final List<Color> gradient;
-  final IconData watermark;
-  final String eyebrow;
-  final Color eyebrowColor;
-  final String title;
-  final String body;
-  final String link;
-  final VoidCallback onTap;
-  final Color textColor;
-  final Color bodyColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: gradient,
-            ),
-          ),
-          child: Stack(
-            children: [
-              Positioned(
-                right: -30,
-                top: -30,
-                child: Icon(
-                  watermark,
-                  size: 120,
-                  color: Colors.white.withValues(
-                    alpha: textColor == Colors.white ? 0.08 : 0.1,
-                  ),
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    eyebrow,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                      color: eyebrowColor,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    body,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: bodyColor,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Text(
-                        link,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 15,
-                        color: textColor,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _FeaturedRail extends StatefulWidget {

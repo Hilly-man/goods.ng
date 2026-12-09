@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { DEFAULT_DESCRIPTION, DEFAULT_OG_IMAGE, pageMetadata } from "@/lib/seo";
-import { ArrowRight, BadgeCheck, CalendarClock, Handshake, MessagesSquare, PackageCheck, ShieldCheck, Wallet } from "lucide-react";
+import { BadgeCheck, CalendarClock, Handshake, MessagesSquare, PackageCheck, ShieldCheck } from "lucide-react";
 import { serverGet } from "@/lib/server-api";
-import type { Category, HomeFeed } from "@/lib/types";
+import type { Category, HomeBanner, HomeFeed } from "@/lib/types";
+import { PromoBanner } from "@/components/promo-banner";
 import { ProductGridSkeleton } from "@/components/product-card";
 import { ProductCollection } from "@/components/product-collection";
 import { ViewToggle } from "@/components/view-toggle";
@@ -38,7 +38,9 @@ export default function HomePage() {
               <Categories variant="tiles" />
             </Suspense>
           </div>
-          <TrustStrip />
+          <Suspense fallback={<div className="skeleton h-40 rounded-2xl" />}>
+            <TrustStrip />
+          </Suspense>
           <Suspense fallback={<FeedSkeleton />}>
             <Feed />
           </Suspense>
@@ -81,28 +83,29 @@ function Pill({ icon, children }: { icon: React.ReactNode; children: React.React
   return <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 ring-1 ring-white/20">{icon}{children}</span>;
 }
 
-function TrustStrip() {
-  // Two banners on one row: swipeable on phones, both visible from md up. Auto-advances left.
+// Shown only if the banners API can't be reached, so the home page never loses its promo row.
+const FALLBACK_BANNERS: HomeBanner[] = [
+  { id: "buyer-protection", eyebrow: "Buyer Protection", title: "Your money is safeguarded until you confirm delivery",
+    body: "Pay with Goods.ng Protected Checkout. If the item doesn't arrive or isn't as described, we step in.",
+    cta_label: "Learn how it works", link_url: "/buyer-protection", theme: "forest", image_url: null, sort_order: 0,
+    is_active: true, starts_at: null, ends_at: null },
+  { id: "goods-flex", eyebrow: "Goods Flex", title: "Buy now, pay in 3 or 6 monthly instalments",
+    body: "Pay 40% today, then spread the 60% balance over 3 or 6 months at 3% per month. Financing by our licensed lending partner, subject to approval.",
+    cta_label: "Check eligibility", link_url: "/flex/about", theme: "lime", image_url: null, sort_order: 1,
+    is_active: true, starts_at: null, ends_at: null },
+];
+
+async function TrustStrip() {
+  // Promo banners from Admin → Home banners. Two per row from md up, swipeable on phones; auto-advances left.
+  const banners = await serverGet<HomeBanner[]>("/banners").catch(() => FALLBACK_BANNERS);
+  if (!banners.length) return null;
   return (
     <AutoCarousel
-      label="Buyer protection and Goods Flex"
+      label="Promotions"
       arrows={false}
       slideClassName="basis-[86%] md:basis-[calc((100%-0.75rem)/2)]"
     >
-      <Link href="/buyer-protection" className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 p-5 text-white">
-        <ShieldCheck className="absolute -right-4 -top-4 size-32 text-white/10" aria-hidden />
-        <p className="text-xs font-bold uppercase tracking-wider text-accent-400">Buyer Protection</p>
-        <h2 className="mt-1 text-lg font-bold sm:text-xl">Your money is safeguarded until you confirm delivery</h2>
-        <p className="mt-1 max-w-md text-sm text-white/80">Pay with Goods.ng Protected Checkout. If the item doesn&apos;t arrive or isn&apos;t as described, we step in.</p>
-        <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold">Learn how it works <ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></span>
-      </Link>
-      <Link href="/flex/about" className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-gradient-to-br from-accent-400 to-accent-500 p-5 text-ink">
-        <Wallet className="absolute -right-4 -top-4 size-32 text-ink/10" aria-hidden />
-        <p className="text-xs font-bold uppercase tracking-wider text-brand-800">Goods Flex</p>
-        <h2 className="mt-1 text-lg font-bold sm:text-xl">Buy now, pay in 3 or 6 monthly instalments</h2>
-        <p className="mt-1 max-w-md text-sm text-ink/75">Pay 40% today, then spread the 60% balance over 3 or 6 months at 3% per month. Financing by our licensed lending partner, subject to approval.</p>
-        <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold">Check eligibility <ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></span>
-      </Link>
+      {banners.map((b) => <PromoBanner key={b.id} banner={b} />)}
     </AutoCarousel>
   );
 }

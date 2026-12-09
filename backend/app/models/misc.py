@@ -326,3 +326,28 @@ class AdEvent(UUIDPk, Base):
     seller_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("seller_profiles.id", ondelete="CASCADE"))
     viewer: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+# ---------------- Home page banners ----------------
+class HomeBanner(UUIDPk, Timestamps, Base):
+    """The sliding promo banners under the home page categories, managed in Admin → Home banners."""
+
+    __tablename__ = "home_banners"
+    __table_args__ = (
+        CheckConstraint("theme IN ('forest', 'lime', 'light')", name="theme"),
+        CheckConstraint("ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at", name="window"),
+        Index("ix_home_banners_active_order", "is_active", "sort_order"),
+    )
+
+    eyebrow: Mapped[str | None] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str | None] = mapped_column(String(300))
+    cta_label: Mapped[str | None] = mapped_column(String(40))
+    link_url: Mapped[str] = mapped_column(String(500))
+    theme: Mapped[str] = mapped_column(String(12), default="forest")
+    image_url: Mapped[str | None] = mapped_column(String(500))
+    image_key: Mapped[str | None] = mapped_column(String(300))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(default=True)
+    starts_at: Mapped[datetime | None] = mapped_column()
+    ends_at: Mapped[datetime | None] = mapped_column()
