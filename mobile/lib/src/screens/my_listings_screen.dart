@@ -130,6 +130,88 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     }
   }
 
+  /// Price slash: the current price becomes the struck-through "was" price, the new one is shown in red.
+  Future<void> _slashPrice(_Listing listing) async {
+    final current =
+        num.tryParse(listing.card.compareAtPrice ?? '') ??
+        num.tryParse(listing.card.price) ??
+        0;
+    final controller = TextEditingController();
+    final newPrice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Slash price'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Buyers will see ${money(current.toString())} crossed out next to your new price.',
+              style: const TextStyle(fontSize: 13, color: Brand.muted),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'New price (₦)',
+                prefixText: '₦ ',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (listing.card.compareAtPrice != null)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'remove'),
+              child: const Text('Remove slash'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (newPrice == null || newPrice.isEmpty || !mounted) return;
+    final Map<String, dynamic> body;
+    if (newPrice == 'remove') {
+      body = {'price': current.toString(), 'compare_at_price': null};
+    } else {
+      final value = num.tryParse(newPrice);
+      if (value == null || value <= 0 || value >= current) {
+        showSnack(
+          context,
+          'Enter a price below ${money(current.toString())}',
+          error: true,
+        );
+        return;
+      }
+      body = {'price': newPrice, 'compare_at_price': current.toString()};
+    }
+    try {
+      await context.read<ApiClient>().patch(
+        '/seller/products/${listing.card.id}',
+        body: body,
+      );
+      if (mounted) {
+        showSnack(
+          context,
+          newPrice == 'remove' ? 'Price slash removed' : 'Price slashed',
+        );
+      }
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message, error: true);
+    }
+  }
+
   void _showActions(_Listing listing) {
     showModalBottomSheet<void>(
       context: context,
@@ -170,6 +252,15 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   _setStatus(listing, 'sold');
+                },
+              ),
+            if (listing.status != 'sold')
+              ListTile(
+                leading: const Icon(Icons.local_offer_outlined),
+                title: const Text('Slash price'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _slashPrice(listing);
                 },
               ),
             ListTile(
@@ -341,12 +432,12 @@ class _ListingTile extends StatelessWidget {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    Text(
-                      money(listing.card.price),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: Brand.brand700,
+                    Flexible(
+                      child: SlashedPrice(
+                        price: listing.card.price,
+                        compareAtPrice: listing.card.compareAtPrice,
+                        discountPercent: listing.card.discountPercent,
+                        size: 13,
                       ),
                     ),
                     const SizedBox(width: 8),

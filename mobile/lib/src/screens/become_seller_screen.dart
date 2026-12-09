@@ -22,6 +22,7 @@ class _BecomeSellerScreenState extends State<BecomeSellerScreen> {
   final _address = TextEditingController();
   final _phone = TextEditingController();
   String? _state;
+  String _sellerType = 'individual';
   bool _saving = false;
 
   @override
@@ -45,6 +46,7 @@ class _BecomeSellerScreenState extends State<BecomeSellerScreen> {
         description: _description.text,
         address: _address.text,
         businessPhone: _phone.text,
+        sellerType: _sellerType,
       );
       if (!mounted) return;
       showSnack(context, 'Your store is live. Start listing items!');
@@ -116,6 +118,49 @@ class _BecomeSellerScreenState extends State<BecomeSellerScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              const Text(
+                'How are you selling?',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'individual',
+                    label: Text('As an individual'),
+                    icon: Icon(Icons.person_outline),
+                  ),
+                  ButtonSegment(
+                    value: 'business',
+                    label: Text('As a business'),
+                    icon: Icon(Icons.business_outlined),
+                  ),
+                ],
+                selected: {_sellerType},
+                onSelectionChanged: (v) =>
+                    setState(() => _sellerType = v.first),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _sellerType == 'individual'
+                    ? 'To get verified you\'ll only need your own ID (NIN, passport, driver\'s licence or voter\'s card).'
+                    : 'To get verified you\'ll verify yourself (the owner) with your ID first, then your CAC registration.',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Brand.muted,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Until you\'re verified you can list, but buyers see "Not verified", your phone and WhatsApp stay hidden, and you can\'t withdraw.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Brand.amber800,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _store,
                 textCapitalization: TextCapitalization.words,

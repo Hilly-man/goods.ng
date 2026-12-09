@@ -145,6 +145,8 @@ class ProductCard {
     required this.slug,
     required this.title,
     required this.price,
+    this.compareAtPrice,
+    this.discountPercent,
     required this.condition,
     required this.state,
     required this.city,
@@ -170,6 +172,10 @@ class ProductCard {
   final String slug;
   final String title;
   final String price;
+
+  /// Price before a price slash (shown struck through), when the seller has cut the price.
+  final String? compareAtPrice;
+  final int? discountPercent;
   final String currency;
   final bool negotiable;
   final String condition;
@@ -195,6 +201,8 @@ class ProductCard {
     slug: slug,
     title: title,
     price: price,
+    compareAtPrice: compareAtPrice,
+    discountPercent: discountPercent,
     currency: currency,
     negotiable: negotiable,
     condition: condition,
@@ -221,6 +229,10 @@ class ProductCard {
     slug: asString(json['slug']) ?? '',
     title: asString(json['title']) ?? '',
     price: asString(json['price']) ?? '0',
+    compareAtPrice: asString(json['compare_at_price']),
+    discountPercent: json['discount_percent'] is num
+        ? (json['discount_percent'] as num).round()
+        : null,
     currency: asString(json['currency']) ?? 'NGN',
     negotiable: asBool(json['negotiable']),
     condition: asString(json['condition']) ?? 'used',
@@ -298,6 +310,8 @@ class ProductDetail {
     required this.slug,
     required this.title,
     required this.price,
+    this.compareAtPrice,
+    this.discountPercent,
     required this.condition,
     required this.state,
     required this.city,
@@ -329,6 +343,10 @@ class ProductDetail {
   final String slug;
   final String title;
   final String price;
+
+  /// Price before a price slash (shown struck through), when the seller has cut the price.
+  final String? compareAtPrice;
+  final int? discountPercent;
   final String currency;
   final bool negotiable;
   final String condition;
@@ -360,6 +378,8 @@ class ProductDetail {
     slug: slug,
     title: title,
     price: price,
+    compareAtPrice: compareAtPrice,
+    discountPercent: discountPercent,
     currency: currency,
     negotiable: negotiable,
     condition: condition,
@@ -392,6 +412,10 @@ class ProductDetail {
     slug: asString(json['slug']) ?? '',
     title: asString(json['title']) ?? '',
     price: asString(json['price']) ?? '0',
+    compareAtPrice: asString(json['compare_at_price']),
+    discountPercent: json['discount_percent'] is num
+        ? (json['discount_percent'] as num).round()
+        : null,
     currency: asString(json['currency']) ?? 'NGN',
     negotiable: asBool(json['negotiable']),
     condition: asString(json['condition']) ?? 'used',
