@@ -172,6 +172,37 @@ services:
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"
 
+  # Nightly off-site backup: pg_dump -> checked -> (optionally age-encrypted) -> S3 in a SEPARATE
+  # account. Point-in-time recovery stays the first line of defence; this copy survives the
+  # database being deleted and lasts beyond the recovery window. See docs/DEPLOYMENT.md.
+  - type: cron
+    name: goodsng-db-backup
+    runtime: docker
+    dockerfilePath: ./ops/db-backup/Dockerfile
+    dockerContext: ./ops/db-backup
+    region: frankfurt
+    plan: starter
+    schedule: "30 1 * * *" # 01:30 UTC = 02:30 in Lagos
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: goodsng-db
+          property: connectionString
+      # Bucket and keys in a different account from goodsng-s3. The keys may only upload.
+      - key: BACKUP_S3_BUCKET
+        sync: false
+      - key: BACKUP_S3_ENDPOINT_URL # leave empty for AWS S3; set for R2, B2 and other S3-compatible stores
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_DEFAULT_REGION
+        sync: false
+      # Public key from `age-keygen`; keep the private key offline (password manager / safe).
+      - key: BACKUP_AGE_RECIPIENT
+        sync: false
+
   - type: keyvalue
     name: goodsng-redis
     region: frankfurt

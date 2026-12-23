@@ -118,8 +118,8 @@ deployment is a demo only.
   (3 days on Hobby, 7 days on Pro and above). A restore creates a **new** database, so you can
   check it before pointing the services at it; you can't restore to within 10 minutes of now.
 - **Off-site copy:** point-in-time recovery doesn't cover mistakes found after the window closes,
-  and **deleting the database deletes its backups**. Run a daily `pg_dump -Fc` to storage in a
-  separate account (see Backups and recovery below), and test a restore before launch.
+  and **deleting the database deletes its backups**. The `goodsng-db-backup` cron job covers this;
+  see "Nightly off-site backup" below.
 - **Data:** run `python -m app.seed` (reference data only) once, then create the first super admin.
   Do not run `app.seed --demo` on this database.
 
@@ -226,6 +226,38 @@ Configure provider webhooks to `https://<api-domain>/api/v1/payments/webhooks/<p
 - Feature kill-switches: disable Protected Checkout or Goods Flex per listing via admin moderation. Set `listing_moderation_required` in Platform Settings to stop new listings going live.
 
 ## Backups and recovery
+
+### Nightly off-site backup (`goodsng-db-backup`)
+
+A Render cron job (`ops/db-backup/`) runs at 02:30 Lagos time. It dumps the database with
+`pg_dump -Fc` over an encrypted connection, refuses to upload a dump that can't be read back or
+has no table data, optionally encrypts it with [age](https://age-encryption.org), and uploads it
+to `goodsng/postgres/YYYY/MM/` in the backup bucket. Any failure exits non-zero, so the run shows
+as failed; turn on failure emails in Render's notification settings.
+
+Set up once, before launch:
+
+1. **Bucket in a separate account** (AWS S3, Cloudflare R2 or Backblaze B2), in a different
+   region from Frankfurt if you can. Block public access, turn on versioning, and add a lifecycle
+   rule that deletes objects after 30 days.
+2. **Upload-only keys:** a user whose policy allows only `s3:PutObject` on
+   `goodsng/postgres/*`. No read or delete, so a leaked key can't read or wipe the backups.
+3. **Encryption key:** run `age-keygen -o goodsng-backup.key`. Put the `age1…` public key in
+   `BACKUP_AGE_RECIPIENT`; keep the private key file offline (password manager or a safe) with
+   `DATA_ENCRYPTION_KEY`. Without it the backups can't be opened.
+4. Fill in the job's `sync: false` variables in Render, then trigger a run and check the
+   `backup_ok` log line and the object in the bucket.
+
+**Restore** (into a new database, never over the live one):
+
+```bash
+aws s3 cp s3://<bucket>/goodsng/postgres/<yyyy>/<mm>/<file>.dump.age .
+age --decrypt -i goodsng-backup.key -o goodsng.dump <file>.dump.age
+pg_restore --no-owner --no-privileges --exit-on-error -d "<new database URL>" goodsng.dump
+```
+
+Then point a staging API at it and run `/admin/reconciliation`. Do this before launch and in each
+quarterly drill.
 
 - Managed PITR (7–35 days) plus a daily logical dump (`pg_dump -Fc`) to a separate account or region, encrypted, with 30-day retention.
 - **Quarterly restore drill** into staging, then run `/admin/reconciliation` and check that the ledger is balanced.
