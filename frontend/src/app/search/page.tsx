@@ -16,13 +16,13 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return pageMetadata({
     title: q ? `${q} for sale${where}` : `Buy & sell${where}`,
     description: q
-      ? `Find ${q}${where} on Goods.ng. Compare prices, chat with verified sellers and pay safely with Protected Checkout.`
+      ? `Find ${q}${where} on Goods.ng. Compare prices and chat with verified sellers.`
       : DEFAULT_DESCRIPTION,
     path: "/search",
     image: ogImageUrl({
       eyebrow: "Search",
       title: q ? `${q}${where}` : "All ads in Nigeria",
-      subtitle: "Compare prices, chat with verified sellers and pay safely with Protected Checkout.",
+      subtitle: "Compare prices and chat with verified sellers.",
       badge: "Goods.ng",
     }),
     noindex: hasFilters,

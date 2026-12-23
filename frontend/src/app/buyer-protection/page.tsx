@@ -2,22 +2,26 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProsePage } from "@/components/prose";
 import { ogImageUrl, pageMetadata } from "@/lib/seo";
+import { getComingSoon } from "@/lib/server-features";
+import { ComingSoonNotice } from "@/components/coming-soon";
 
 export const metadata: Metadata = pageMetadata({
   title: "Buyer & Seller Protection",
   description:
-    "How Goods.ng Protected Checkout safeguards your money until delivery, how delivery PINs and disputes work, and what is covered.",
+    "How Goods.ng keeps buyers and sellers safe: verified sellers, moderation and safety tips, and how Protected Checkout will safeguard your money until delivery.",
   path: "/buyer-protection",
   image: ogImageUrl({
     eyebrow: "Buyer protection",
-    title: "Your money is safeguarded until delivery",
-    subtitle: "Protected Checkout with disputes, evidence and refunds.",
+    title: "Buy and sell with confidence",
+    subtitle: "Verified sellers, moderation and safety tips.",
     badge: "Shop safely",
   }),
   keywords: ["buyer protection Nigeria", "escrow protection", "safe online shopping Nigeria", "Goods.ng Protected Checkout"],
 });
 
-export default function Page() {
+export default async function Page() {
+  const off = await getComingSoon();
+  if (off.has("checkout")) return <ForNow />;
   return (
     <ProsePage title="Buyer & Seller Protection" intro="Protection applies to transactions paid through Goods.ng Protected Checkout, including Goods Flex.">
       <h2>How your money is protected</h2>
@@ -52,6 +56,33 @@ export default function Page() {
         <li>Report suspicious listings or messages using the Report button.</li>
       </ul>
       <p>Read the full <Link href="/refund-policy">Refund &amp; Dispute Policy</Link>.</p>
+    </ProsePage>
+  );
+}
+
+/** While Protected Checkout is coming soon: what protects people today, and what is on the way. */
+function ForNow() {
+  return (
+    <ProsePage title="Buyer & Seller Protection" intro="Goods.ng doesn't handle payments yet. Here's what keeps you safe today, and what Protected Checkout will add.">
+      <ComingSoonNotice feature="checkout" className="not-prose my-4" />
+      <h2>What protects you today</h2>
+      <ul>
+        <li><strong>Verified sellers.</strong> Our team reviews each seller&apos;s ID, and for businesses the owner&apos;s ID and CAC registration, before they get the Verified badge.</li>
+        <li><strong>Contact details only for verified sellers.</strong> Unverified sellers can only be reached through the in-app chat.</li>
+        <li><strong>Moderation.</strong> Every listing and chat has a Report button, and our moderators remove scammers and suspicious listings.</li>
+        <li><strong>Honest reviews.</strong> Reviews come only from real conversations or completed orders, never bought.</li>
+      </ul>
+      <h2>Paying today</h2>
+      <p>Until Protected Checkout launches, you pay the seller directly, so <strong>Goods.ng can&apos;t refund or step in on the payment</strong>. Protect yourself:</p>
+      <ul>
+        <li>Never pay a seller in advance or to &quot;reserve&quot; an item.</li>
+        <li>Meet in a busy public place, bring someone with you and inspect the item before you pay.</li>
+        <li>Ignore payment &quot;alerts&quot; or screenshots. Sellers: confirm the money is in your account before you hand over the item.</li>
+        <li>Never share your OTP, PIN or password. Our staff will never ask for them.</li>
+        <li>Report anything suspicious with the Report button.</li>
+      </ul>
+      <h2>Coming soon: Protected Checkout</h2>
+      <p>You&apos;ll pay through Goods.ng and your payment will be held by our licensed payment and escrow partner, not the seller. It&apos;s released only after you confirm delivery with a 6-digit delivery PIN, a dispute is resolved, or the confirmation window passes. Items not received, significantly different, damaged or wrong will be covered, and sellers will be protected against fake payment alerts and false claims.</p>
     </ProsePage>
   );
 }

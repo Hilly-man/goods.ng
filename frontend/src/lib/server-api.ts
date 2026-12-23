@@ -2,7 +2,7 @@ import "server-only";
 
 const rawApi = process.env.API_INTERNAL_URL ?? "http://localhost:8000";
 // Accept both a full URL and a Render private-network "host:port" value.
-const API = (/^https?:\/\//i.test(rawApi) ? rawApi : `http://${rawApi}`).replace(/\/+$/, "");
+export const API = (/^https?:\/\//i.test(rawApi) ? rawApi : `http://${rawApi}`).replace(/\/+$/, "");
 
 export class NotFoundError extends Error {}
 

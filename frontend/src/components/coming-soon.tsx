@@ -11,7 +11,7 @@ const COPY: Record<Feature, { title: string; body: string }> = {
   },
   flex: {
     title: "Goods Flex is coming soon",
-    body: "Paying in instalments will open once our licensed lending partner is live.",
+    body: "Paying in instalments opens once our licensed lending partner is live. Here is how it will work.",
   },
   payouts: {
     title: "Seller payouts are coming soon",

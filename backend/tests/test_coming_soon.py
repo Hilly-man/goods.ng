@@ -91,3 +91,30 @@ def test_production_needs_a_private_mock_webhook_secret():
 def test_coming_soon_accepts_comma_separated_env(monkeypatch):
     monkeypatch.setenv("COMING_SOON", "checkout, flex")
     assert Settings().coming_soon == ["checkout", "flex"]
+
+
+def test_home_banners_for_switched_off_features_are_hidden(client, db, coming_soon):
+    from app.core.cache import cache
+    from app.models import HomeBanner
+
+    for title, link in [("Protection", "/buyer-protection"), ("Flex", "/flex/about"), ("Phones", "/search?q=phones")]:
+        db.add(HomeBanner(title=title, link_url=link, theme="forest", is_active=True, sort_order=0))
+    db.commit()
+    cache.delete("banners:home")
+
+    titles = lambda: {b["title"] for b in client.get("/api/v1/banners").json()}  # noqa: E731
+    assert {"Protection", "Flex", "Phones"} <= titles()
+    coming_soon(["checkout", "flex"])
+    assert "Phones" in titles() and not {"Protection", "Flex"} & titles()
+
+
+def test_owner_still_sees_stored_settings_so_saving_keeps_them(make_seller, make_product, client, coming_soon):
+    coming_soon(ALL)
+    seller = make_seller()
+    product = make_product(seller)
+    mine = seller.get(f"/seller/products/{product['id']}").json()
+    assert mine["protected_checkout_enabled"] is True
+    seller.patch(f"/seller/products/{product['id']}", {"title": "Apple iPhone 15 Pro Max 256GB Blue",
+                                                     "protected_checkout_enabled": mine["protected_checkout_enabled"]})
+    coming_soon([])
+    assert client.get(f"/api/v1/products/{product['slug']}").json()["protected_checkout_enabled"] is True

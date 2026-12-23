@@ -30,8 +30,11 @@ router = APIRouter(tags=["products"])
 
 
 def owner_detail(db, p) -> SellerProductDetail:
-    d = service.to_detail(db, p)
-    return SellerProductDetail(**d.model_dump(), enquiries_count=p.enquiries_count, contact_clicks=p.contact_clicks,
+    d = service.to_detail(db, p).model_dump()
+    # The owner edits the stored settings, not what buyers see while a feature is "Coming soon";
+    # otherwise saving the form would switch Protected Checkout / Flex off for good.
+    d.update(protected_checkout_enabled=p.protected_checkout_enabled, bnpl_enabled=p.bnpl_enabled)
+    return SellerProductDetail(**d, enquiries_count=p.enquiries_count, contact_clicks=p.contact_clicks,
                                rejection_reason=p.rejection_reason, is_featured_until=p.featured_until,
                                bnpl_terms_version=p.bnpl_terms_version, bnpl_terms_accepted_at=p.bnpl_terms_accepted_at,
                                bnpl_terms_version_current=BNPL_SELLER_TERMS_VERSION)

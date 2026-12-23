@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: `${SITE_NAME} — Buy. Sell. Trade with Confidence.`,
     short_name: SITE_NAME,
     description:
-      "Nigeria's marketplace for phones, cars, electronics, fashion, property and more. Chat and negotiate, pay with Protected Checkout, or spread payments with Goods Flex.",
+      "Nigeria's marketplace for phones, cars, electronics, fashion, property and more. Chat and negotiate with verified sellers.",
     start_url: "/",
     display: "standalone",
     background_color: "#F7FAF4",
