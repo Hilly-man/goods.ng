@@ -3,7 +3,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -187,6 +187,19 @@ class Settings(BaseSettings):
             if v.startswith("postgresql://"):
                 return "postgresql+psycopg://" + v[len("postgresql://"):]
         return v
+
+    @model_validator(mode="after")
+    def require_tls_on_database(self):
+        """In production, insist on an encrypted database connection.
+
+        Managed platforms often hand out a private-network URL without an sslmode (Render's internal
+        connection string, for one). Adding sslmode=require makes the driver refuse an unencrypted
+        connection instead of failing the boot check below.
+        """
+        url = self.database_url
+        if self.environment == "production" and self.database_require_ssl and "sslmode=" not in url:
+            self.database_url = url + ("&" if "?" in url else "?") + "sslmode=require"
+        return self
 
     @property
     def is_production(self) -> bool:
