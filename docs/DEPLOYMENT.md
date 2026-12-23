@@ -47,6 +47,108 @@ Limits: no background worker, in-memory rate limiting (no Redis), and the API fu
 within the plan's duration limit. Use a container platform (Render, Cloud Run, Fly) when those
 matter.
 
+## Soft beta on Vercel + Neon (no card)
+
+A temporary way to let real users in before there is a card on file. The existing Vercel projects
+(web and API) stay as they are, but the API is moved from the demo database to a **new, empty**
+Neon database. Move to the Render blueprint (below) before advertising widely or switching on any
+money feature.
+
+**Known gaps while on the soft beta:**
+
+| Gap | Why | Fixed by |
+| --- | --- | --- |
+| Uploads are not virus-scanned | clamd needs ~2 GB RAM; no free host runs it | Render `goodsng-clamav` |
+| ID documents sit in the public Blob store, at unguessable `private/` paths | a Blob store has one access mode (see `VercelBlobStorage`) | S3 private bucket (`goodsng-s3`) |
+| Only 6 hours of point-in-time restore | Neon free plan | nightly backup below; Render/Neon paid plan |
+| Vercel Hobby is for non-commercial use only | Vercel fair-use rules | Vercel Pro, or Render |
+| Scheduled jobs run once a day | Vercel Hobby cron | Render worker |
+| Phone/email codes and password resets only reach the logs | `SMS_PROVIDER`/`EMAIL_PROVIDER=console` | Termii; Resend or Postmark |
+
+Until ID documents have private storage, consider holding back seller verification uploads, or
+deleting them from the Blob store once reviewed.
+
+### 1. Create the beta database
+
+1. At [neon.com](https://neon.com), create a project (free plan, no card): name `goodsng-beta`,
+   **Postgres 17**, region **AWS Europe Central 1 (Frankfurt)**. If you choose another Postgres
+   version, set the GitHub repository variable `BACKUP_PG_MAJOR` to match (see step 4).
+2. Under **Connect**, turn **Connection pooling off** and copy the **direct** connection string
+   (`...neon.tech/neondb?sslmode=require...`). The app sets `statement_timeout` at connect, which
+   Neon's pooler rejects. Don't reuse the demo database: it holds the demo accounts.
+
+### 2. Prepare it (from a workstation)
+
+```bash
+cd backend
+export DATABASE_URL='<direct connection string>'   # postgresql:// is fine; the app adds +psycopg
+ENVIRONMENT=staging .venv/bin/alembic upgrade head
+ENVIRONMENT=staging .venv/bin/python -m app.seed          # categories and plans only. Never --demo
+ADMIN_URL=<the API project's ADMIN_URL, or the site URL> \
+  ENVIRONMENT=staging .venv/bin/python -m app.create_super_admin --email <admin email> --name "<name>"
+unset DATABASE_URL
+```
+
+The last command prints a one-time link (72 hours) for setting the admin password.
+
+### 3. Point the Vercel API project at it
+
+In the API project's **Settings → Environment Variables** (Production):
+
+- `DATABASE_URL`: the direct connection string. If Vercel won't let you edit it because the demo's
+  Neon store manages it, first disconnect that store from the API project (**Storage** → the store →
+  **Disconnect**; this doesn't delete it), then add the variable yourself.
+- `COMING_SOON=checkout,flex,payouts,premium,promotions`
+- New secrets, so nothing from the demo carries over (this signs everyone out):
+  - `JWT_SECRET`, `OTP_SECRET`, `MOCK_PROVIDER_SECRET`, `CRON_SECRET`:
+    `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` (one each)
+  - `DATA_ENCRYPTION_KEY`:
+    `backend/.venv/bin/python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+    Keep a copy offline: losing it makes encrypted KYC identifiers unreadable.
+- Keep `ENVIRONMENT=staging` (production refuses to boot without S3, ClamAV and Redis),
+  `DB_POOL_SIZE=1` and `DB_MAX_OVERFLOW=0`.
+
+Then **Redeploy** the API project (environment changes apply only to new deployments) and check:
+
+```bash
+curl https://<api-project>.vercel.app/health/ready     # "database":"ok"
+curl https://<api-project>.vercel.app/api/v1/features  # lists the five coming-soon features
+```
+
+The site should show no demo listings and the money features as "Coming soon".
+
+### 4. Nightly backup (GitHub Actions)
+
+`.github/workflows/db-backup.yml` runs the same `ops/db-backup` image as the Render cron job, every
+night at 02:30 Lagos time. It refuses to run unencrypted.
+
+1. **Bucket, upload-only keys and age key:** as in "Nightly off-site backup" below (bucket in a
+   separate account with versioning and a 30-day rule; keys that may only `s3:PutObject` on
+   `goodsng/postgres/*`; `age-keygen`, private key kept offline).
+2. In GitHub, **Settings → Secrets and variables → Actions → New repository secret**, add:
+   `BACKUP_DATABASE_URL` (the direct Neon string), `BACKUP_S3_BUCKET`,
+   `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY`, `BACKUP_AWS_DEFAULT_REGION`,
+   `BACKUP_AGE_RECIPIENT` (the `age1...` public key) and, for R2/B2 only, `BACKUP_S3_ENDPOINT_URL`.
+   If the Neon project isn't Postgres 17, add the **variable** `BACKUP_PG_MAJOR` (e.g. `18`).
+3. **Actions → DB backup → Run workflow** with *dry run* ticked: the log should show
+   `backup_dry_run` with a table count. Run it again without *dry run*: `backup_ok`, and a
+   `.dump.age` file appears in the bucket. Then do one restore into a scratch database
+   (commands under "Nightly off-site backup").
+4. GitHub emails the account that last edited the schedule when a scheduled run fails. In a
+   public repository GitHub disables scheduled workflows after 60 days without repository
+   activity; it emails first, and re-enabling takes one click under **Actions**.
+
+### 5. Retire the demos
+
+Once the beta checks out, delete the demo Neon database (it holds demo accounts with a published
+password) and the Render free-tier services (`goodsng-*-free`). Both are permanent.
+
+### Moving off the soft beta
+
+Apply `render.yaml` (needs a card), then move the data across: take a fresh backup with the
+workflow, restore it into `goodsng-db`, and point the domain at `goodsng-web`. Keep
+`DATA_ENCRYPTION_KEY` the same on both, or the KYC identifiers can't be read.
+
 ## Deploy on Render
 
 `render.yaml` at the repo root is a [Render Blueprint](https://render.com/docs/blueprints) that
@@ -112,8 +214,8 @@ Notes specific to the paid Blueprint:
 
 ### The launch database (Render Postgres)
 
-Render Postgres (`goodsng-db` in `render.yaml`) is the production database. The Vercel + Neon
-deployment is a demo only.
+Render Postgres (`goodsng-db` in `render.yaml`) is the production database once there is a card on
+file. Until then the soft beta runs on a Neon free database (see "Soft beta on Vercel + Neon").
 
 - **Connection:** the API and worker use the database's internal (private network) URL, which only
   works from services in the same region, so keep every service in `frankfurt`. With
