@@ -8,6 +8,8 @@ import '../../core/formatters.dart';
 import '../../models/models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../state/features_controller.dart';
+import '../../widgets/coming_soon.dart';
 
 class SellerPromotionsScreen extends StatefulWidget {
   const SellerPromotionsScreen({super.key});
@@ -161,6 +163,8 @@ class _SellerPromotionsScreenState extends State<SellerPromotionsScreen> {
     }
   }
 
+  bool get _soon => context.watch<FeaturesController>().comingSoon('promotions');
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -178,6 +182,10 @@ class _SellerPromotionsScreenState extends State<SellerPromotionsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 14, 12, 28),
         children: [
+          if (_soon) ...[
+            const ComingSoonCard(feature: 'promotions'),
+            const SizedBox(height: 12),
+          ],
           if (_premium)
             Container(
               padding: const EdgeInsets.all(14),
@@ -287,7 +295,7 @@ class _SellerPromotionsScreenState extends State<SellerPromotionsScreen> {
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton(
-                    onPressed: _busy ? null : () => _buyPackage(package),
+                    onPressed: _busy || _soon ? null : () => _buyPackage(package),
                     child: const Text('Promote a listing'),
                   ),
                 ],

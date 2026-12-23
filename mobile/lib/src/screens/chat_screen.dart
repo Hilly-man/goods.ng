@@ -12,6 +12,7 @@ import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'checkout_screen.dart';
+import '../state/features_controller.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -466,7 +467,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       style: TextStyle(fontSize: 12.5),
                     ),
                   )
-                else if (product.negotiable)
+                else if (product.negotiable &&
+                    context.watch<FeaturesController>().isLive('checkout'))
                   OutlinedButton.icon(
                     onPressed: _makeOffer,
                     style: OutlinedButton.styleFrom(
@@ -527,10 +529,12 @@ class _ChatScreenState extends State<ChatScreen> {
           width: double.infinity,
           color: Brand.amber50,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: const Text(
-            'Never send money outside Goods.ng Protected Checkout. Staff will never ask for your OTP.',
+          child: Text(
+            context.watch<FeaturesController>().comingSoon('checkout')
+                ? 'Never pay in advance — inspect the item before you pay. Staff will never ask for your OTP.'
+                : 'Never send money outside Goods.ng Protected Checkout. Staff will never ask for your OTP.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: Brand.amber900),
+            style: const TextStyle(fontSize: 11, color: Brand.amber900),
           ),
         ),
         _Composer(
@@ -539,7 +543,8 @@ class _ChatScreenState extends State<ChatScreen> {
           onSend: _send,
           onOffer:
               conversation.product?.negotiable == true &&
-                  conversation.role == 'buyer'
+                  conversation.role == 'buyer' &&
+                  context.watch<FeaturesController>().isLive('checkout')
               ? _makeOffer
               : null,
         ),

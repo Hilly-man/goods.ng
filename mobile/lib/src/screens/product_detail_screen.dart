@@ -17,6 +17,7 @@ import 'auth/login_screen.dart';
 import 'chat_screen.dart';
 import 'checkout_screen.dart';
 import 'flex/flex_checkout_screen.dart';
+import '../state/features_controller.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({super.key, required this.slug});
@@ -38,24 +39,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _imageIndex = 0;
 
   // Offers lead straight to Protected Checkout, so they are hidden while it is coming soon.
-  bool _offersLive = false;
+  bool get _offersLive => context.read<FeaturesController>().isLive('checkout');
 
   @override
   void initState() {
     super.initState();
     _load();
-    _loadFeatures();
   }
 
-  Future<void> _loadFeatures() async {
-    var live = true; // an older API without /features has everything live
-    try {
-      final data = await context.read<ApiClient>().getJson('/features');
-      final off = data['coming_soon'];
-      live = !(off is List && off.contains('checkout'));
-    } catch (_) {}
-    if (mounted) setState(() => _offersLive = live);
-  }
 
   Future<void> _load() async {
     setState(() {
@@ -414,6 +405,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<FeaturesController>(); // rebuild when the feature list arrives
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Listing')),

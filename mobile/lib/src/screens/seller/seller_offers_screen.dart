@@ -10,6 +10,8 @@ import '../../widgets/app_image.dart';
 import '../../widgets/common.dart';
 import '../chat_screen.dart';
 import 'seller_common.dart';
+import '../../state/features_controller.dart';
+import '../../widgets/coming_soon.dart';
 
 class SellerOffersScreen extends StatefulWidget {
   const SellerOffersScreen({super.key});
@@ -30,6 +32,7 @@ class _SellerOffersScreenState extends State<SellerOffersScreen> {
   }
 
   Future<void> _load() async {
+    if (context.read<FeaturesController>().comingSoon('checkout')) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -132,6 +135,9 @@ class _SellerOffersScreenState extends State<SellerOffersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<FeaturesController>().comingSoon('checkout')) {
+      return const ComingSoonScreen(title: 'Offers', feature: 'checkout');
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Offers')),
       body: SafeArea(child: _body()),
