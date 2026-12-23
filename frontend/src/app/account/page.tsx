@@ -11,6 +11,7 @@ import { http, errorMessage, setAccessToken } from "@/lib/api";
 import { StateCitySelect } from "@/components/state-city-select";
 import type { User } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
+import { useFeatures } from "@/lib/features";
 
 function PhoneVerify({ user }: { user: User }) {
   const { setUser } = useAuth();
@@ -26,7 +27,7 @@ function PhoneVerify({ user }: { user: User }) {
   }
   return (
     <div className="space-y-3">
-      <Alert tone="warn" title="Verify your phone number">Required to sell, submit verification documents and use Goods Flex.</Alert>
+      <Alert tone="warn" title="Verify your phone number">Required to sell and to submit verification documents.</Alert>
       {!sent ? (
         <div className="flex gap-2">
           <div className="flex-1"><Input aria-label="Phone number" placeholder="0803 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
@@ -406,6 +407,10 @@ function YourData({ user }: { user: User }) {
 }
 
 export default function AccountPage() {
+  const { comingSoon } = useFeatures();
+  // Orders and offers only exist once Protected Checkout is live; Flex shows "Coming soon" until then.
+  const links = LINKS.filter((l) => !(comingSoon("checkout") && (l.href === "/orders" || l.href === "/offers")))
+    .map((l) => (l.href === "/flex" && comingSoon("flex") ? { ...l, sub: "Coming soon" } : l));
   return (
     <RequireAuth>
       {(user) => (
@@ -415,7 +420,7 @@ export default function AccountPage() {
             <h1 className="text-2xl font-bold">Hi, {user.full_name.split(" ")[0]}</h1>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {LINKS.map((l) => (
+            {links.map((l) => (
               <Link key={l.href} href={l.href} className="card flex items-center gap-3 p-4 hover:shadow-[var(--shadow-pop)]">
                 <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><l.icon className="size-5" /></span>
                 <span className="flex-1"><span className="block font-semibold">{l.label}</span><span className="text-sm text-muted">{l.sub}</span></span>

@@ -10,6 +10,8 @@ import { CONDITION_LABEL, discountPercent, naira, toMoneyString } from "@/lib/fo
 import { StateCitySelect } from "./state-city-select";
 import type { Category, DeliveryOption, SellerProductDetail } from "@/lib/types";
 import { Alert, Button, Checkbox, Input, Select, Textarea, useToast } from "./ui";
+import { useFeatures } from "@/lib/features";
+import { ComingSoonPill } from "./coming-soon";
 
 const MAX_PREMIUM_IMAGES = 10;
 const MAX_FREE_IMAGES = 5;
@@ -37,6 +39,7 @@ export function ProductForm({ existing }: { existing?: SellerProductDetail }) {
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { comingSoon } = useFeatures();
   const [titleIdeas, setTitleIdeas] = useState<string[]>([]);
   const [titleBusy, setTitleBusy] = useState(false);
 
@@ -233,6 +236,11 @@ export function ProductForm({ existing }: { existing?: SellerProductDetail }) {
       </section>
       <section className="card space-y-3 p-4 sm:p-5">
         <h2 className="font-semibold">Payment options</h2>
+        {(comingSoon("checkout") || comingSoon("flex")) && (
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+            <ComingSoonPill /> You can choose these now. They switch on for buyers when they launch.
+          </p>
+        )}
         <Checkbox checked={f.protected_checkout_enabled} onChange={(e) => setF({ ...f, protected_checkout_enabled: e.target.checked })} label={<><strong>Protected Checkout</strong> — buyers pay through escrow; you&apos;re paid after delivery (5% commission).</>} />
         <div className="rounded-xl border border-line p-3">
           <Checkbox checked={f.bnpl_enabled} onChange={(e) => { setF({ ...f, bnpl_enabled: e.target.checked }); if (!e.target.checked) setFlexAck(false); }} label={<><strong>Allow pay small-small (Goods Flex)</strong></>} />

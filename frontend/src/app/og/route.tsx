@@ -206,7 +206,7 @@ export async function GET(request: NextRequest) {
               color: "#9FB39F",
             }}
           >
-            <span>Escrow-protected checkout · Verified sellers · Goods Flex</span>
+            <span>Verified sellers · In-app chat · Free listings</span>
             <span>goods.ng</span>
           </div>
         </div>

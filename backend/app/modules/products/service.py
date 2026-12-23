@@ -252,6 +252,7 @@ def to_cards(db: Session, products: list[Product], user_id=None, cls=ProductCard
     for p in products:
         kw = _card_kwargs(p, p.seller_id in prem, p.id in favs)
         if cls is SellerProductRow:
+            kw.update(protected_checkout_enabled=p.protected_checkout_enabled, bnpl_enabled=p.bnpl_enabled)
             kw.update(status=p.status, quantity=p.quantity, views_count=p.views_count, enquiries_count=p.enquiries_count,
                       contact_clicks=p.contact_clicks, favourites_count=p.favourites_count,
                       rejection_reason=p.rejection_reason, promoted_until=p.featured_until)

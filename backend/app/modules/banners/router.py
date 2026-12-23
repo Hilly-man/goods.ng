@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.cache import cache
 from app.core.deps import DB, client_ip, require_admin_2fa, require_permission
 from app.core.errors import AppError, NotFound
+from app.core.features import is_live
 from app.core.security import clean_text
 from app.core.time import utcnow
 from app.integrations.storage import delete_stored_image, store_image
@@ -55,10 +56,25 @@ def live_banners(db: Session) -> list[dict]:
     return out
 
 
+# Pages that only make sense once a feature is live. Banners linking to them are hidden while the
+# feature is "Coming soon", so a launch never advertises something users can't do yet.
+FEATURE_PAGES = {
+    "checkout": ("/buyer-protection", "/checkout"),
+    "flex": ("/flex",),
+    "premium": ("/premium",),
+}
+
+
+def _promotes_switched_off_feature(link_url: str) -> bool:
+    path = link_url.split("?")[0].split("#")[0]
+    return any(not is_live(f) and any(path == p or path.startswith(p + "/") for p in pages)
+               for f, pages in FEATURE_PAGES.items())
+
+
 @router.get("/banners")
 def list_banners(db: DB):
     """Banners currently showing on the home page, in order."""
-    return live_banners(db)
+    return [b for b in live_banners(db) if not _promotes_switched_off_feature(b["link_url"])]
 
 
 # ---------------- admin ----------------
