@@ -170,5 +170,25 @@ def test_production_config_refuses_unsafe_settings():
     with pytest.raises(RuntimeError) as e:
         s.validate_for_production()
     msg = str(e.value)
-    for needle in ("JWT_SECRET", "CORS_ORIGINS", "FRONTEND_URL", "sslmode", "STORAGE_BACKEND", "CAPTCHA_PROVIDER"):
+    for needle in ("JWT_SECRET", "CORS_ORIGINS", "FRONTEND_URL", "STORAGE_BACKEND", "CAPTCHA_PROVIDER"):
         assert needle in msg, needle
+    # A URL without sslmode gets sslmode=require added; one that asks for a weaker mode is refused.
+    weak = Settings(environment="production", database_url="postgresql+psycopg://db/goods?sslmode=disable")
+    with pytest.raises(RuntimeError, match="sslmode"):
+        weak.validate_for_production()
+
+
+def test_production_database_url_gets_sslmode_require():
+    from app.core.config import Settings
+
+    # Render's internal connection string has no sslmode: production adds it rather than refusing to boot.
+    s = Settings(environment="production", database_url="postgresql://u:p@dpg-abc-a/goodsng")
+    assert s.database_url == "postgresql+psycopg://u:p@dpg-abc-a/goodsng?sslmode=require"
+    s = Settings(environment="production", database_url="postgresql://u:p@h/db?connect_timeout=5")
+    assert s.database_url.endswith("?connect_timeout=5&sslmode=require")
+    # An explicit stricter mode is kept, and development is untouched.
+    assert Settings(environment="production", database_url="postgresql://u:p@h/db?sslmode=verify-full").database_url.endswith("sslmode=verify-full")
+    assert "sslmode" not in Settings(environment="development", database_url="postgresql://u:p@h/db").database_url
+    # Opting out (TLS terminated elsewhere) leaves the URL alone.
+    assert "sslmode" not in Settings(environment="production", database_require_ssl=False,
+                                     database_url="postgresql://u:p@h/db").database_url
