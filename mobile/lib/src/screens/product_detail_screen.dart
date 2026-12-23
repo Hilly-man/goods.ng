@@ -1477,8 +1477,10 @@ class _BottomBar extends StatelessWidget {
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
               ),
-              child: const Text(
-                'Chat / Offer',
+              child: Text(
+                context.watch<FeaturesController>().isLive('checkout')
+                    ? 'Chat / Offer'
+                    : 'Chat',
                 style: TextStyle(fontSize: 13.5),
               ),
             ),
