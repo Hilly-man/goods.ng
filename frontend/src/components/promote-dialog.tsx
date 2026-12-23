@@ -8,6 +8,8 @@ import { errorMessage, http } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { date, naira } from "@/lib/format";
 import type { PromotionOptions, PromotionPackage } from "@/lib/types";
+import { useFeatures } from "@/lib/features";
+import { ComingSoonNotice } from "./coming-soon";
 
 const FREE = "free";
 const TIER_ORDER = ["top", "premium"] as const;
@@ -28,6 +30,7 @@ export function PromoteDialog({ product, onClose, onDone }: {
   const [tierPick, setTierPick] = useState("");
   const [codePick, setCodePick] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const { live, comingSoon } = useFeatures();
   const [err, setErr] = useState<string | null>(null);
 
   const credits = data?.credits;
@@ -100,7 +103,7 @@ export function PromoteDialog({ product, onClose, onDone }: {
           </span>
           <div className="flex gap-2">
             <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            {(free || pkg) && (
+            {(free || (pkg && live("promotions"))) && (
               <Button onClick={go} loading={busy}>
                 {free ? `Feature free for ${credits!.days} days` : `Pay ${naira(pkg!.price)}`}
               </Button>
@@ -109,6 +112,7 @@ export function PromoteDialog({ product, onClose, onDone }: {
         </div>
       }
     >
+      {!free && comingSoon("promotions") && <ComingSoonNotice feature="promotions" className="mb-3" />}
       <p className="text-sm text-muted">
         Give <b className="text-ink">{product.title}</b> more visibility.{" "}
         {credits?.premium

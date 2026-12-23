@@ -214,6 +214,42 @@ Configure provider webhooks to `https://<api-domain>/api/v1/payments/webhooks/<p
 
 Production refuses to boot unless `ANTIVIRUS_PROVIDER=clamav`. Run a clamd next to the API (e.g. the `clamav/clamav` Docker image as a private service, ~1.5 GB RAM) and point the API at it with `CLAMAV_HOST`/`CLAMAV_PORT` (default 3310) or `CLAMAV_SOCKET`. freshclam inside that image keeps signatures current. If clamd is down, uploads fail with 503 `scan_unavailable` rather than being stored unchecked; alert on that code.
 
+## Public launch with "Coming soon" features
+
+Goods.ng can open to real users before the licensed partners are signed. `COMING_SOON` switches
+the money features off: their endpoints return 403 `coming_soon`, `GET /api/v1/features` lists
+them, and the website and apps show a "Coming soon" notice instead of the buttons.
+
+| Value | Switches off | Turn on when |
+|---|---|---|
+| `checkout` | Protected Checkout, orders and offers | the payment + escrow partner is live and sandbox-tested |
+| `flex` | Goods Flex applications and set-up | the licensed lender and Mono are live |
+| `payouts` | seller bank accounts and withdrawals | the payout partner is live |
+| `premium` | paid Premium plans (staff can still grant Premium) | online payments are live |
+| `promotions` | paid TOP/Boost (free Premium credits still work) | online payments are live |
+
+What users can do at launch: register, browse and search, list items, chat with sellers, save
+listings, report listings and reviews. Seller ID and business (CAC) checks are reviewed by staff
+in the admin console, so "Verified" badges keep their meaning.
+
+`ENVIRONMENT=production` accepts a mock payment, escrow, financing, open-banking or payout
+provider **only** while every feature that would use it is in `COMING_SOON`, and it requires a
+random `MOCK_PROVIDER_SECRET`. Everything else in the production boot guard still applies, so a
+launch for real users needs these accounts first:
+
+1. **SMS (Termii)** and **email (Resend, Postmark or SMTP)**. Without them nobody receives a
+   verification code, and sellers cannot verify their phone.
+2. **Captcha** (Cloudflare Turnstile or reCAPTCHA) keys.
+3. **S3 storage** with a CDN, **ClamAV** for upload scanning, **Redis**, `TRUSTED_PROXY_CIDRS`.
+4. `ADMIN_2FA_REQUIRED=true` and a super admin with 2FA (`python -m app.create_super_admin`).
+5. **No demo data**: do not run `app.seed --demo` on the launch database (reference data only:
+   `python -m app.seed`).
+6. Terms and Privacy reviewed for a launch without Protected Checkout (they currently describe it).
+
+`render.yaml` already sets `COMING_SOON` to all five features. It still runs as
+`ENVIRONMENT=staging` with console SMS/email, which is fine for a beta with invited testers. Switch
+to `production` once the accounts above exist.
+
 ## Go-live checklist
 
 1. **Domain:** `goods.ng` currently returns SERVFAIL. Fix the nameservers at the registrar, then point `goods.ng`/`www` at the website and `api.goods.ng` at the API (the mobile release build uses `https://api.goods.ng/api/v1`).

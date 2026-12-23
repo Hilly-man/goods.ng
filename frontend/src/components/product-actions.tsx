@@ -11,7 +11,11 @@ import { naira, toMoneyString } from "@/lib/format";
 import { useAuth } from "./auth-provider";
 import { Alert, Button, ButtonLink, Checkbox, Input, Modal, Textarea, useToast } from "./ui";
 import { FavouriteButton } from "./favourite-button";
+import { ComingSoonNotice } from "./coming-soon";
+import { useFeatures } from "@/lib/features";
 
+const WARNING_NO_CHECKOUT =
+  "You are contacting this seller directly. Goods.ng cannot protect payments made outside the platform. Inspect the item in person before you pay, meet in a public place and never pay in advance.";
 const WARNING =
   "You are contacting this seller directly. Transactions completed outside Goods.ng Protected Checkout are not covered by our escrow protection or transaction dispute resolution process. For safer transactions, use Goods.ng Protected Checkout.";
 
@@ -39,18 +43,22 @@ export function ProductActions({ p, variant = "sidebar", recordView = true }: {
   const [msg, setMsg] = useState(`Hello, is "${p.title}" still available?`);
   const [reason, setReason] = useState("");
   const [flex, setFlex] = useState<FinancingOption | null>(null);
+  const { live, comingSoon } = useFeatures();
+  const canCheckout = p.protected_checkout_enabled && live("checkout");
+  const canOffer = p.negotiable && live("checkout"); // an accepted offer goes straight to checkout
+  const canFlex = p.bnpl_enabled && live("flex");
   const isOwn = user?.seller?.id === p.seller.id;
   const available = p.status === "active" && p.quantity > 0;
 
   useEffect(() => {
     if (!recordView) return;
     fetch(`/api/v1/products/${p.slug}/view`, { method: "POST" }).catch(() => {});
-    if (p.bnpl_enabled) {
+    if (canFlex) {
       http.get<{ options: FinancingOption[] }>("/bnpl/quote", { product_id: p.id })
         .then((r) => setFlex(r.options.at(-1) ?? null))
         .catch(() => {});
     }
-  }, [p.slug, p.id, p.bnpl_enabled, recordView]);
+  }, [p.slug, p.id, canFlex, recordView]);
 
   const requireLogin = () => {
     if (!user) {
@@ -150,7 +158,7 @@ export function ProductActions({ p, variant = "sidebar", recordView = true }: {
                   {p.seller.whatsapp_available ? <WhatsAppIcon /> : <Phone className="size-4" />} Show contact
                 </Button>
               )}
-              {p.negotiable && (
+              {canOffer && (
                 <Button variant="outline" onClick={() => open("offer")}>
                   <Handshake className="size-4" /> Make an offer
                 </Button>
@@ -171,18 +179,18 @@ export function ProductActions({ p, variant = "sidebar", recordView = true }: {
           </Alert>
         ) : (
           <>
-            {p.protected_checkout_enabled && (
+            {canCheckout && (
               <ButtonLink href={`/checkout/${p.slug}`} block size="lg">
                 <ShoppingBag className="size-5" /> Buy with Protected Checkout
               </ButtonLink>
             )}
-            {p.bnpl_enabled && (
+            {canFlex && (
               <ButtonLink href={`/checkout/${p.slug}?flex=1`} variant="outline" block size="lg" className="border-brand-300 text-brand-800 hover:border-brand-500 hover:text-brand-900">
                 <CalendarClock className="size-5" />
                 {flex ? <>Goods Flex · from {naira(flex.monthly_installment)}/mo</> : "Pay small-small with Goods Flex"}
               </ButtonLink>
             )}
-            {p.negotiable && (
+            {canOffer && (
               <Button variant="secondary" block size="lg" onClick={() => open("offer")}>
                 <Handshake className="size-5" /> Make an offer
               </Button>
@@ -216,7 +224,8 @@ export function ProductActions({ p, variant = "sidebar", recordView = true }: {
             </button>
           )}
         </div>
-        {p.protected_checkout_enabled && (
+        {!isOwn && comingSoon("checkout") && <ComingSoonNotice feature="checkout" className="text-xs" />}
+        {canCheckout && (
           <p className="flex items-start gap-2 rounded-lg bg-brand-50 p-3 text-xs text-brand-900">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
             With Protected Checkout your payment is held by our licensed escrow partner and only released to the seller after you confirm delivery.{" "}
@@ -250,7 +259,10 @@ export function ProductActions({ p, variant = "sidebar", recordView = true }: {
             <button key={t} className="chip" onClick={() => setMsg(t)}>{t}</button>
           ))}
         </div>
-        <p className="mt-3 text-xs text-muted">Keep chats on Goods.ng. Never pay in advance outside Protected Checkout.</p>
+        <p className="mt-3 text-xs text-muted">
+          {canCheckout ? "Keep chats on Goods.ng. Never pay in advance outside Protected Checkout."
+            : "Keep chats on Goods.ng. Never pay in advance: inspect the item in person before you pay."}
+        </p>
         {err && <Alert tone="bad" className="mt-3">{err}</Alert>}
       </Modal>
 
@@ -259,11 +271,11 @@ export function ProductActions({ p, variant = "sidebar", recordView = true }: {
           <Button variant={channel === "whatsapp" ? "whatsapp" : "primary"} disabled={!ack} loading={busy} onClick={contact}>
             {channel === "whatsapp" ? "Open WhatsApp" : "Show number & call"}
           </Button></>}>
-        <Alert tone="warn" title="Before you continue">{WARNING}</Alert>
+        <Alert tone="warn" title="Before you continue">{canCheckout ? WARNING : WARNING_NO_CHECKOUT}</Alert>
         <div className="mt-4">
           <Checkbox checked={ack} onChange={(e) => setAck(e.target.checked)} label="I understand that deals made outside Goods.ng Protected Checkout are not covered." />
         </div>
-        {p.protected_checkout_enabled && (
+        {canCheckout && (
           <Link href={`/checkout/${p.slug}`} className="mt-4 block text-center text-sm font-semibold text-brand-700 hover:underline">
             Use Protected Checkout instead →
           </Link>

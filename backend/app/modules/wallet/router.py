@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.core.cache import check_rate_limit
 from app.core.deps import DB, CurrentSeller
+from app.core.features import require_live
 from app.modules.wallet import service
 
 router = APIRouter(tags=["wallet"])
@@ -35,7 +36,7 @@ def bank_accounts(seller: CurrentSeller, db: DB):
     return service.list_bank_accounts(db, seller)
 
 
-@router.post("/seller/bank-accounts", status_code=201)
+@router.post("/seller/bank-accounts", status_code=201, dependencies=[require_live("payouts")])
 def add_bank_account(data: BankAccountIn, seller: CurrentSeller, db: DB):
     check_rate_limit(f"bank-account:{seller.id}", 10, 3600)
     return service.bank_account_out(service.add_bank_account(
@@ -53,7 +54,7 @@ def payouts(seller: CurrentSeller, db: DB):
     return service.list_payouts(db, seller)
 
 
-@router.post("/seller/payouts", status_code=201)
+@router.post("/seller/payouts", status_code=201, dependencies=[require_live("payouts")])
 def request_payout(data: PayoutIn, seller: CurrentSeller, db: DB,
                    idempotency_key: str | None = Header(None, max_length=80)):
     check_rate_limit(f"payout:{seller.id}", 5, 3600)

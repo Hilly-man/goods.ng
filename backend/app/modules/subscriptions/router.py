@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.cache import cache
 from app.core.deps import DB, CurrentSeller, CurrentUser, client_ip, require_permission
 from app.core.errors import AppError, Forbidden, NotFound
+from app.core.features import require_live
 from app.core.time import utcnow
 from app.models import Payment, Product, Promotion, SellerProfile, Subscription, SubscriptionPlan, User
 from app.models.enums import (
@@ -43,7 +44,7 @@ class SubscribeIn(BaseModel):
     plan_code: str
 
 
-@router.post("/subscriptions", status_code=201)
+@router.post("/subscriptions", status_code=201, dependencies=[require_live("premium")])
 def subscribe(data: SubscribeIn, seller: CurrentSeller, user: CurrentUser, db: DB):
     plan = db.scalars(select(SubscriptionPlan).where(SubscriptionPlan.code == data.plan_code,
                                                      SubscriptionPlan.is_active.is_(True))).first()
