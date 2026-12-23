@@ -50,8 +50,9 @@ matter.
 ## Deploy on Render
 
 `render.yaml` at the repo root is a [Render Blueprint](https://render.com/docs/blueprints) that
-creates the API, worker and web app (all from the existing Dockerfiles), plus managed PostgreSQL
-and Key Value (Redis).
+creates the API, worker and web app (all from the existing Dockerfiles), the ClamAV upload
+scanner (`goodsng-clamav`, a private service), the nightly database backup job, plus managed
+PostgreSQL and Key Value (Redis).
 
 1. Push the repo to GitHub, then in Render choose **New → Blueprint**, select the repo and click
    **Apply**. The services and datastores are created together. The first build takes a few
@@ -266,7 +267,17 @@ quarterly drill.
 
 ## Upload virus scanning
 
-Production refuses to boot unless `ANTIVIRUS_PROVIDER=clamav`. Run a clamd next to the API (e.g. the `clamav/clamav` Docker image as a private service, ~1.5 GB RAM) and point the API at it with `CLAMAV_HOST`/`CLAMAV_PORT` (default 3310) or `CLAMAV_SOCKET`. freshclam inside that image keeps signatures current. If clamd is down, uploads fail with 503 `scan_unavailable` rather than being stored unchecked; alert on that code.
+Production refuses to boot unless `ANTIVIRUS_PROVIDER=clamav`. If clamd is down, uploads fail with 503 `scan_unavailable` rather than being stored unchecked; alert on that code.
+
+**On Render** the blueprint runs this for you as `goodsng-clamav`: a private service (no public URL) on the official `clamav/clamav:1.4` image, on the 2 GB plan. The API and the worker get `ANTIVIRUS_PROVIDER=clamav`, `CLAMAV_HOST` (the service's private hostname) and `CLAMAV_PORT=3310` automatically. Things to know:
+
+- **First start takes a few minutes.** freshclam downloads the signature database (a few hundred MB) before clamd opens port 3310. Until then, uploads get 503 `scan_unavailable`; browsing is unaffected. Restarts and redeploys download it again, because the service has no disk.
+- **Memory.** clamd keeps the signatures in RAM (about 1.5 GB) and briefly needs more while it reloads them after an update. If the service is killed for running out of memory, usually right after a signature update, move it to the 4 GB plan (`2c-4g`).
+- **Signature updates.** `FRESHCLAM_CHECKS=12` checks for new signatures about every two hours.
+- **Upgrading ClamAV.** Change the image tag in `render.yaml` (for example to a newer release line) and redeploy.
+- **Check it works.** After deploy, upload the EICAR test file as a product image from a test seller account. It must be refused with `malware_detected`. A normal photo must go through.
+
+Elsewhere, run a clamd next to the API (e.g. the same image) and point the API at it with `CLAMAV_HOST`/`CLAMAV_PORT` (default 3310) or `CLAMAV_SOCKET`.
 
 ## Public launch with "Coming soon" features
 
