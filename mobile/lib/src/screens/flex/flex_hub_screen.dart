@@ -10,6 +10,8 @@ import '../../state/auth_controller.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import 'flex_common.dart';
+import '../../state/features_controller.dart';
+import '../../widgets/coming_soon.dart';
 
 class FlexHubScreen extends StatefulWidget {
   const FlexHubScreen({super.key});
@@ -33,6 +35,7 @@ class _FlexHubScreenState extends State<FlexHubScreen> {
   }
 
   Future<void> _load() async {
+    if (context.read<FeaturesController>().comingSoon('flex')) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -512,6 +515,9 @@ class _FlexHubScreenState extends State<FlexHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<FeaturesController>().comingSoon('flex')) {
+      return const ComingSoonScreen(title: 'Goods Flex', feature: 'flex');
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Goods Flex')),
       body: SafeArea(child: _body()),

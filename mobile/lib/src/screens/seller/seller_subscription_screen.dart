@@ -9,6 +9,8 @@ import '../../models/models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import 'seller_common.dart';
+import '../../state/features_controller.dart';
+import '../../widgets/coming_soon.dart';
 
 class SellerSubscriptionScreen extends StatefulWidget {
   const SellerSubscriptionScreen({super.key});
@@ -84,6 +86,8 @@ class _SellerSubscriptionScreenState extends State<SellerSubscriptionScreen> {
     }
   }
 
+  bool get _soon => context.watch<FeaturesController>().comingSoon('premium');
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -105,6 +109,10 @@ class _SellerSubscriptionScreenState extends State<SellerSubscriptionScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 14, 12, 28),
         children: [
+          if (_soon) ...[
+            const ComingSoonCard(feature: 'premium'),
+            const SizedBox(height: 12),
+          ],
           if (active.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(16),
@@ -244,7 +252,7 @@ class _SellerSubscriptionScreenState extends State<SellerSubscriptionScreen> {
                     ),
                   const SizedBox(height: 8),
                   FilledButton(
-                    onPressed: _busy ? null : () => _subscribe(p),
+                    onPressed: _busy || _soon ? null : () => _subscribe(p),
                     child: Text(
                       asString(p['code']) == asString(plan['code'])
                           ? 'Renew plan'
