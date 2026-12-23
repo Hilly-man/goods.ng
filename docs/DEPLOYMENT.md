@@ -65,6 +65,12 @@ PostgreSQL and Key Value (Redis).
 4. To use a custom domain, add it to `goodsng-web`, then update `NEXT_PUBLIC_SITE_URL` (build-time)
    and the API's `FRONTEND_URL`/`CORS_ORIGINS` to `https://your-domain` and redeploy. These values
    default to the `onrender.com` URL via `RENDER_EXTERNAL_URL`.
+   **Admin subdomain:** leave the `goodsng-admin` group blank at first; the console is then at
+   `/admin` on the site and invite links use the site URL. To move it to `admin.goods.ng`, add that
+   domain to `goodsng-web` too, set `ADMIN_URL` and `NEXT_PUBLIC_ADMIN_URL` in `goodsng-admin` to
+   `https://admin.goods.ng`, and redeploy `goodsng-web` and `goodsng-api`. Only use a domain that
+   `goodsng-web` serves: the site redirects `/admin` there, so pointing it at another deployment
+   (such as the Vercel demo) sends staff to the wrong database.
 5. Before applying the paid Blueprint, configure its `goodsng-s3` and `goodsng-public-media`
    environment groups in Render. Set separate public and private bucket names, the provider's
    region and (if needed) S3-compatible endpoint, storage credentials, and the HTTPS public media
