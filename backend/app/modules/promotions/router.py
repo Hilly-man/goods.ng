@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.core.deps import DB, CurrentSeller, CurrentUser
+from app.core.features import require_live
 from app.modules.promotions import service
 from app.modules.promotions.packages import get_packages, offer_for
 from app.modules.subscriptions.premium import featured_credits
@@ -52,6 +53,6 @@ class PromoteIn(BaseModel):
     package_code: str = Field(min_length=2, max_length=30)
 
 
-@router.post("/promotions", status_code=201)
+@router.post("/promotions", status_code=201, dependencies=[require_live("promotions")])
 def promote(data: PromoteIn, seller: CurrentSeller, user: CurrentUser, db: DB):
     return service.create(db, seller, user, data.product_id, data.package_code)

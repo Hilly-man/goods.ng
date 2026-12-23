@@ -37,10 +37,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   bool _showSpecs = true;
   int _imageIndex = 0;
 
+  // Offers lead straight to Protected Checkout, so they are hidden while it is coming soon.
+  bool _offersLive = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadFeatures();
+  }
+
+  Future<void> _loadFeatures() async {
+    var live = true; // an older API without /features has everything live
+    try {
+      final data = await context.read<ApiClient>().getJson('/features');
+      final off = data['coming_soon'];
+      live = !(off is List && off.contains('checkout'));
+    } catch (_) {}
+    if (mounted) setState(() => _offersLive = live);
   }
 
   Future<void> _load() async {
@@ -383,7 +397,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               label: const Text('Chat with seller'),
             ),
             const SizedBox(height: 8),
-            if (_product!.negotiable)
+            if (_product!.negotiable && _offersLive)
               OutlinedButton.icon(
                 onPressed: () {
                   Navigator.pop(context);
@@ -452,7 +466,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   showSpecs: _showSpecs,
                   onToggleSpecs: () => setState(() => _showSpecs = !_showSpecs),
                   onMessage: _messageSeller,
-                  onOffer: _makeOffer,
+                  onOffer: _offersLive ? _makeOffer : null,
                   onSave: _toggleFavourite,
                   saved: _favourite,
                   onReport: _report,
@@ -818,7 +832,7 @@ class _Article extends StatelessWidget {
     required this.showSpecs,
     required this.onToggleSpecs,
     required this.onMessage,
-    required this.onOffer,
+    this.onOffer,
     required this.onSave,
     required this.saved,
     required this.onReport,
@@ -830,7 +844,7 @@ class _Article extends StatelessWidget {
   final bool showSpecs;
   final VoidCallback onToggleSpecs;
   final VoidCallback onMessage;
-  final VoidCallback onOffer;
+  final VoidCallback? onOffer;
   final VoidCallback onSave;
   final bool saved;
   final VoidCallback onReport;
@@ -1082,7 +1096,7 @@ class _Article extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (p.negotiable) ...[
+                    if (p.negotiable && onOffer != null) ...[
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
@@ -1366,7 +1380,7 @@ class _SafetyTips extends StatelessWidget {
           ),
           SizedBox(height: 8),
           _Tip(
-            'Pay with Protected Checkout — never send money upfront outside Goods.ng.',
+            'Never send money upfront — inspect the item before you pay.',
           ),
           _Tip('Inspect the item before confirming delivery.'),
           _Tip('Meet in a safe, public place for pickups.'),

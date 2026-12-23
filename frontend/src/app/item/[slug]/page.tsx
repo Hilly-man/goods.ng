@@ -333,7 +333,9 @@ async function Content({ params }: Params) {
           <div className="rounded-2xl border border-line bg-white p-4 text-sm">
             <h3 className="font-semibold">Safety tips</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
-              <li>Pay with Protected Checkout — never send money upfront outside Goods.ng.</li>
+              <li>{p.protected_checkout_enabled
+                ? "Pay with Protected Checkout — never send money upfront outside Goods.ng."
+                : "Never send money upfront — inspect the item in person before you pay."}</li>
               <li>Inspect the item before confirming delivery.</li>
               <li>Meet in a safe, public place for pickups.</li>
               {p.delivery_options.length > 0 && <li>Confirm the delivery fee and timeline with the seller.</li>}

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.cache import cache
 from app.core.config import settings
 from app.core.errors import AppError, Forbidden, NotFound
+from app.core.features import is_live
 from app.core.security import clean_text
 from app.core.time import utcnow
 from app.integrations.storage import delete_stored_image
@@ -205,9 +206,9 @@ def _card_kwargs(p: Product, premium: bool, fav: bool) -> dict:
         image_count=len(p.images), is_featured=_featured_now(p), promoted_tier=_promotion_tier_now(p),
         created_at=p.created_at,
         seller=seller_card(p.seller, premium), category=CategoryRef(id=p.category.id, name=p.category.name, slug=p.category.slug),
-        protected_checkout_enabled=p.protected_checkout_enabled,
+        protected_checkout_enabled=p.protected_checkout_enabled and is_live("checkout"),
         # Never advertise financing on a listing whose seller no longer meets the KYC/track-record gate.
-        bnpl_enabled=p.bnpl_enabled and _bnpl_seller_ok(p.seller), is_favourite=fav,
+        bnpl_enabled=p.bnpl_enabled and _bnpl_seller_ok(p.seller) and is_live("flex"), is_favourite=fav,
         # Masonry cards (Jiji-style): the photo's real shape sets the card height, plus a short description.
         image_width=first.width if first else None, image_height=first.height if first else None,
         snippet=_snippet(p.description),
