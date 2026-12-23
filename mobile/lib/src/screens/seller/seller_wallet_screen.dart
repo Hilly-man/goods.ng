@@ -9,6 +9,8 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import 'bank_accounts_screen.dart';
 import 'seller_common.dart';
+import '../../state/features_controller.dart';
+import '../../widgets/coming_soon.dart';
 
 class SellerWalletScreen extends StatefulWidget {
   const SellerWalletScreen({super.key});
@@ -29,6 +31,7 @@ class _SellerWalletScreenState extends State<SellerWalletScreen> {
   }
 
   Future<void> _load() async {
+    if (context.read<FeaturesController>().comingSoon('payouts')) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -145,6 +148,9 @@ class _SellerWalletScreenState extends State<SellerWalletScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<FeaturesController>().comingSoon('payouts')) {
+      return const ComingSoonScreen(title: 'Wallet & payouts', feature: 'payouts');
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Wallet & payouts')),
       body: SafeArea(child: _body()),

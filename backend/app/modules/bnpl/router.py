@@ -12,6 +12,7 @@ from app.core.cache import check_rate_limit
 from app.core.config import settings
 from app.core.deps import DB, CurrentUser, client_ip
 from app.core.errors import AppError, Forbidden, NotFound
+from app.core.features import require_live
 from app.core.security import CleanStr
 from app.integrations.bnpl import get_financing_provider
 from app.models import BnplApplication, FinancingAgreement, Product
@@ -69,7 +70,7 @@ class ApplyIn(BaseModel):
     marketing_consent: bool = False  # buyer accepted marketing cookies (ads measurement)
 
 
-@router.post("/applications", status_code=201)
+@router.post("/applications", status_code=201, dependencies=[require_live("flex")])
 def apply(data: ApplyIn, user: CurrentUser, db: DB, idempotency_key: str | None = Header(None, max_length=80)):
     check_rate_limit(f"flex:apply:{user.id}", 10, 3600)
     if not data.consent:
@@ -141,7 +142,7 @@ def flex_profile(user: CurrentUser, db: DB):
     return service.eligibility(db, user)
 
 
-@router.post("/profile/bvn")
+@router.post("/profile/bvn", dependencies=[require_live("flex")])
 def verify_bvn(data: BvnIn, user: CurrentUser, db: DB):
     check_rate_limit(f"bvn:{user.id}", 5, 3600)
     flex.verify_bvn(db, user, data.bvn, data.date_of_birth)
@@ -164,27 +165,27 @@ def bank_link_session(user: CurrentUser):
     return out
 
 
-@router.post("/profile/bank/connect")
+@router.post("/profile/bank/connect", dependencies=[require_live("flex")])
 def bank_connect(data: BankConnectIn, user: CurrentUser, db: DB):
     check_rate_limit(f"bank:{user.id}", 10, 3600)
     flex.connect_bank(db, user, data.code)
     return service.eligibility(db, user)
 
 
-@router.post("/profile/employment")
+@router.post("/profile/employment", dependencies=[require_live("flex")])
 def employment(data: EmploymentIn, user: CurrentUser, db: DB):
     check_rate_limit(f"employment:{user.id}", 10, 3600)
     _, link = flex.save_employment(db, user, data.model_dump())
     return {**service.eligibility(db, user), **_dev(link)}
 
 
-@router.post("/profile/employment/verify-email")
+@router.post("/profile/employment/verify-email", dependencies=[require_live("flex")])
 def employment_verify(data: TokenIn, user: CurrentUser, db: DB):
     flex.verify_work_email(db, user, data.token)
     return service.eligibility(db, user)
 
 
-@router.post("/profile/guarantor")
+@router.post("/profile/guarantor", dependencies=[require_live("flex")])
 def guarantor(data: GuarantorIn, user: CurrentUser, db: DB):
     check_rate_limit(f"guarantor:{user.id}", 5, 86400)
     _, link = flex.add_guarantor(db, user, data.model_dump())
@@ -197,7 +198,7 @@ def cancel_guarantor(user: CurrentUser, db: DB):
     return service.eligibility(db, user)
 
 
-@router.post("/profile/guarantor/resend")
+@router.post("/profile/guarantor/resend", dependencies=[require_live("flex")])
 def resend_guarantor(user: CurrentUser, db: DB):
     check_rate_limit(f"guarantor:{user.id}", 5, 86400)
     _, link = flex.resend_guarantor(db, user)
@@ -216,7 +217,7 @@ def guarantor_request(token: str, db: DB):
             "status": g.status, "amount_guaranteed": f"{amount:.2f}", "expires_at": g.consent_expires_at}
 
 
-@router.post("/guarantor/{token}")
+@router.post("/guarantor/{token}", dependencies=[require_live("flex")])
 def guarantor_respond(token: str, data: ConsentIn, request: Request, db: DB):
     check_rate_limit(f"guarantor-respond:{client_ip(request)}", 20, 3600)
     g = flex.guarantor_respond(db, token, data.agree, client_ip(request))
@@ -239,7 +240,7 @@ class AcceptIn(BaseModel):
     accept_terms: bool
 
 
-@router.post("/applications/{application_id}/accept")
+@router.post("/applications/{application_id}/accept", dependencies=[require_live("flex")])
 def accept(application_id: uuid.UUID, data: AcceptIn, request: Request, user: CurrentUser, db: DB):
     if not data.accept_terms:
         from app.core.errors import AppError
@@ -258,7 +259,7 @@ def my_agreements(user: CurrentUser, db: DB):
     return {"total_outstanding": f"{total_outstanding:.2f}", "agreements": [service.agreement_out(r) for r in rows]}
 
 
-@router.post("/installments/{installment_id}/pay")
+@router.post("/installments/{installment_id}/pay", dependencies=[require_live("flex")])
 def pay_installment(installment_id: uuid.UUID, user: CurrentUser, db: DB):
     pay = service.pay_installment(db, user, installment_id)
     return {"payment_reference": pay.reference, "authorization_url": pay.authorization_url, "amount": f"{pay.amount:.2f}"}

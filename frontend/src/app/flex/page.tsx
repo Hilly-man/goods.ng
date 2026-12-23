@@ -9,6 +9,8 @@ import { Badge, Button, EmptyState, PageLoader, useToast } from "@/components/ui
 import { http, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { date, naira } from "@/lib/format";
+import { useFeatures } from "@/lib/features";
+import { ComingSoonNotice } from "@/components/coming-soon";
 
 type Inst = { id: string; sequence: number; due_date: string; amount: string; amount_paid: string; status: string; paid_at: string | null };
 type Ag = { id: string; order_id: string | null; status: string; total_payable: string; outstanding_balance: string; down_payment: string; tenor_months: number; installments: Inst[] };
@@ -58,7 +60,10 @@ function Agreements() {
 }
 
 function FlexHome() {
-  const { data, setData } = useApi<FlexStatus>("/bnpl/profile");
+  const { loaded, comingSoon } = useFeatures();
+  const off = comingSoon("flex");
+  const { data, setData } = useApi<FlexStatus>(loaded && !off ? "/bnpl/profile" : null);
+  if (off) return <ComingSoonNotice feature="flex" />;
   if (!data) return <PageLoader />;
   return (
     <div className="space-y-5">

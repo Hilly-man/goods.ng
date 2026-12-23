@@ -7,6 +7,8 @@ import '../../models/models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import 'seller_common.dart';
+import '../../state/features_controller.dart';
+import '../../widgets/coming_soon.dart';
 
 class BankAccountsScreen extends StatefulWidget {
   const BankAccountsScreen({super.key});
@@ -27,6 +29,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
   }
 
   Future<void> _load() async {
+    if (context.read<FeaturesController>().comingSoon('payouts')) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -190,6 +193,9 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<FeaturesController>().comingSoon('payouts')) {
+      return const ComingSoonScreen(title: 'Bank accounts', feature: 'payouts');
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Bank accounts')),
       floatingActionButton: FloatingActionButton.extended(

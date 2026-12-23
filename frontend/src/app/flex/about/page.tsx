@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { ProsePage } from "@/components/prose";
 import { ogImageUrl, pageMetadata } from "@/lib/seo";
+import { getComingSoon } from "@/lib/server-features";
+import { ComingSoonNotice } from "@/components/coming-soon";
 
 export const metadata: Metadata = pageMetadata({
   title: "Goods Flex — Buy now, pay later",
@@ -16,9 +18,13 @@ export const metadata: Metadata = pageMetadata({
   keywords: ["Goods Flex", "buy now pay later Nigeria", "instalment payment Nigeria", "BNPL Nigeria"],
 });
 
-export default function Page() {
+export default async function Page() {
+  const off = await getComingSoon();
   return (
     <ProsePage title="Goods Flex" intro="Buy what you need now and spread the cost over 3 or 6 months.">
+      {off.has("flex") && (
+        <ComingSoonNotice feature="flex" className="not-prose my-4" />
+      )}
       <h2>How it works</h2>
       <ol>
         <li>Set up your Goods Flex profile: verify your phone, BVN, connect your bank account (read-only) and add a guarantor who consents by SMS.</li>

@@ -104,8 +104,68 @@ class PriceText extends StatelessWidget {
         fontSize: size,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
-        color: color ?? Brand.brand800,
+        color: color ?? Brand.brand600,
       ),
+    );
+  }
+}
+
+/// Price with the pre-slash price struck through and the discount, when the seller has cut the price.
+class SlashedPrice extends StatelessWidget {
+  const SlashedPrice({
+    super.key,
+    required this.price,
+    this.compareAtPrice,
+    this.discountPercent,
+    this.size = 15,
+  });
+
+  final String price;
+  final String? compareAtPrice;
+  final int? discountPercent;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final was = num.tryParse(compareAtPrice ?? '');
+    final now = num.tryParse(price) ?? 0;
+    if (was == null || was <= now) return PriceText(price, size: size);
+    // One line only: cards in fixed-height grids have no room for a second.
+    return Row(
+      children: [
+        Flexible(child: PriceText(price, size: size)),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            money(compareAtPrice!),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: size * 0.72,
+              color: Brand.muted,
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+        ),
+        if ((discountPercent ?? 0) > 0) ...[
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: Brand.danger,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              '-$discountPercent%',
+              style: TextStyle(
+                fontSize: size * 0.62,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -144,7 +204,36 @@ class VerifiedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!isVerified(level)) return const SizedBox.shrink();
+    if (!isVerified(level)) {
+      // Unverified sellers can list, but buyers are always told so (and contact details stay hidden).
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: Brand.amber50,
+          border: Border.all(color: Brand.amber200),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.gpp_maybe_outlined,
+              size: 13,
+              color: Brand.amber800,
+            ),
+            const SizedBox(width: 2),
+            Text(
+              'Not verified',
+              style: TextStyle(
+                fontSize: compact ? 10 : 11,
+                fontWeight: FontWeight.w600,
+                color: Brand.amber800,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final business = level == 'business_verified';
     return Container(
       padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 6, vertical: 2),

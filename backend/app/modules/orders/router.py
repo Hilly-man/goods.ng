@@ -9,6 +9,7 @@ from app.core.cache import check_rate_limit
 from app.core.config import settings
 from app.core.deps import DB, CurrentSeller, CurrentUser
 from app.core.errors import Forbidden, NotFound
+from app.core.features import require_live
 from app.core.security import CleanStr, decrypt_field
 from app.integrations.delivery import get_delivery_provider
 from app.integrations.storage import store_image
@@ -68,7 +69,7 @@ def quote_out(q: dict) -> dict:
     }
 
 
-@router.post("/checkout/quote")
+@router.post("/checkout/quote", dependencies=[require_live("checkout")])
 def quote(data: QuoteIn, user: CurrentUser, db: DB):
     product = db.get(Product, data.product_id)
     if not product:
@@ -77,7 +78,7 @@ def quote(data: QuoteIn, user: CurrentUser, db: DB):
                                             data.delivery_option_index))
 
 
-@router.post("/checkout", status_code=201)
+@router.post("/checkout", status_code=201, dependencies=[require_live("checkout")])
 def checkout(data: CheckoutIn, user: CurrentUser, db: DB, idempotency_key: str | None = Header(None, max_length=80)):
     check_rate_limit(f"checkout:{user.id}", 30, 3600)
     order, pay = service.create_checkout(
@@ -137,7 +138,7 @@ def order_out(db, o: Order, role: str, detail: bool = False) -> dict:
                                      "created_at": m.created_at} for m in x.messages]}
                       for x in db.scalars(select(Dispute).where(Dispute.order_id == o.id)
                                           .order_by(Dispute.created_at)).all()],
-            refunds=[{"id": str(r.id), "amount": f"{r.amount:.2f}", "status": r.status, "reason": r.reason,
+            refunds=[{"id": str(r.id), "amount": f"{r.amount:.2f}", "partial": r.partial, "status": r.status, "reason": r.reason,
                       "created_at": r.created_at, "completed_at": r.completed_at}
                      for r in db.scalars(select(Refund).where(Refund.order_id == o.id)).all()],
             actions=_actions(o, role),
@@ -219,7 +220,7 @@ def order_detail(order_id: uuid.UUID, user: CurrentUser, db: DB):
     return order_out(db, o, role, detail=True)
 
 
-@router.post("/orders/{order_id}/retry-payment")
+@router.post("/orders/{order_id}/retry-payment", dependencies=[require_live("checkout")])
 def retry_payment(order_id: uuid.UUID, user: CurrentUser, db: DB):
     p = service.retry_payment(db, user, order_id)
     return {"payment_reference": p.reference, "authorization_url": p.authorization_url}

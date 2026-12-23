@@ -7,7 +7,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import {
   Activity, BadgeCheck, Banknote, BarChart3, BookOpen, CalendarClock, ChevronDown, Crown, ExternalLink, FileWarning, Flag,
   FolderTree, Gavel,
-  KeyRound, Landmark, LayoutDashboard, LogOut, Megaphone, Menu, Package, Receipt, RotateCcw, Search, Settings, ShieldCheck,
+  KeyRound, Landmark, LayoutDashboard, LogOut, GalleryHorizontal, Megaphone, Menu, Package, Receipt, RotateCcw, Search, Settings, ShieldCheck,
   Star, Store, UserCog, UserRound, Users, Wallet, X,
 } from "lucide-react";
 import { PageLoader } from "@/components/ui";
@@ -44,6 +44,7 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
     { href: "/admin/bnpl", label: "Goods Flex", icon: CalendarClock, perm: "bnpl.view", keywords: "bnpl instalments credit loans" },
     { href: "/admin/subscriptions", label: "Premium plans", icon: Crown, perm: "subscriptions.manage", keywords: "subscriptions premium" },
     { href: "/admin/promotions", label: "Promotions", icon: Megaphone, perm: "promotions.manage", keywords: "featured boosts" },
+    { href: "/admin/banners", label: "Home banners", icon: GalleryHorizontal, perm: "promotions.manage", keywords: "slider carousel promo banners home page adverts" },
   ] },
   { title: "Trust & safety", items: [
     { href: "/admin/reports", label: "Reports", icon: Flag, perm: "reports.manage", count: "reports", keywords: "flags abuse scam" },

@@ -8,6 +8,8 @@ import { date, naira } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { BANK_GROUPS, findBank, NG_BANKS } from "@/lib/ng-banks";
 import type { Money } from "@/lib/types";
+import { useFeatures } from "@/lib/features";
+import { ComingSoonNotice } from "@/components/coming-soon";
 
 type BankAccount = { id: string; bank_code: string; bank_name: string; account_last4: string; account_name: string; is_default: boolean; is_verified: boolean };
 type Payout = { id: string; amount: Money; fee: Money; status: string; provider_reference: string | null; requested_at: string; paid_at: string | null; failed_at: string | null; failure_reason: string | null; bank_account: { bank_name: string; account_last4: string } | null };
@@ -23,6 +25,7 @@ const PAYOUT_STATUS: Record<string, string> = { requested: "Awaiting review", ap
 function View() {
   const { data, error, reload } = useApi<Wallet>("/seller/wallet");
   const toast = useToast();
+  const { live, comingSoon } = useFeatures();
   const [busy, setBusy] = useState(false);
   const [acct, setAcct] = useState({ bank_code: "", account_name: "", account_number: "" });
   const [amount, setAmount] = useState("");
@@ -88,6 +91,7 @@ function View() {
 
   return (
     <div className="space-y-5">
+      {comingSoon("payouts") && <ComingSoonNotice feature="payouts" />}
       {data.payouts_frozen && (
         <Alert tone="warn" title="Withdrawals paused">
           A buyer complaint is under review. Your released funds are safe; payouts resume once support resolves the complaint.
@@ -122,7 +126,7 @@ function View() {
           )}
           <Input label="Amount (₦)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
             placeholder={data.min_payout} hint={`Minimum ${naira(data.min_payout)}`} />
-          <Button type="submit" block loading={busy} disabled={data.payouts_frozen || !data.bank_accounts.length || !amount}>
+          <Button type="submit" block loading={busy} disabled={!live("payouts") || data.payouts_frozen || !data.bank_accounts.length || !amount}>
             Request withdrawal
           </Button>
           <Alert tone="info">
@@ -161,7 +165,7 @@ function View() {
             <Input label="Account name" placeholder="Okafor Phones Hub" value={acct.account_name} onChange={(e) => setAcct({ ...acct, account_name: e.target.value })} required />
             <Input label="Account number" inputMode="numeric" placeholder="0123456789" value={acct.account_number} onChange={(e) => setAcct({ ...acct, account_number: e.target.value })} required />
             <p className="text-xs text-muted">The account name must be your business name, or the business owner&apos;s name exactly as shown on your verification documents.</p>
-            <Button type="submit" variant="outline" block loading={busy} disabled={!acct.bank_code || !acct.account_name || acct.account_number.length < 10}>
+            <Button type="submit" variant="outline" block loading={busy} disabled={!live("payouts") || !acct.bank_code || !acct.account_name || acct.account_number.length < 10}>
               Add bank account
             </Button>
           </form>

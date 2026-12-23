@@ -178,6 +178,7 @@ class DisputeStatus(_S):
     UNDER_REVIEW = "under_review"
     RESOLVED_BUYER = "resolved_buyer"  # refund buyer
     RESOLVED_SELLER = "resolved_seller"  # release to seller
+    RESOLVED_SPLIT = "resolved_split"  # partial refund to buyer, rest to seller
     CANCELLED = "cancelled"
 
 

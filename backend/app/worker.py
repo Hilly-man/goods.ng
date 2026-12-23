@@ -14,6 +14,7 @@ from sqlalchemy import delete, or_, select, text, update
 
 from app.core.db import SessionLocal
 from app.core.logging import configure_logging
+from app.core.monitoring import init_monitoring
 from app.core.time import utcnow
 from app.main import app as _app  # noqa: F401  (registers payment handlers)
 from app.models import Product, Promotion, SiteVisit, Subscription
@@ -93,6 +94,7 @@ def run_job(name: str) -> None:
 
 def main() -> None:
     configure_logging()
+    init_monitoring("worker")
     parser = argparse.ArgumentParser()
     parser.add_argument("--once", action="store_true", help="run every job once and exit")
     args = parser.parse_args()

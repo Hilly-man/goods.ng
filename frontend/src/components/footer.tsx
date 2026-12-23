@@ -20,7 +20,7 @@ const COLS = [
     title: "Buying",
     links: [
       ["Buyer Protection", "/buyer-protection"],
-      ["Goods Flex (pay later)", "/flex/about"],
+      ["Goods Flex", "/flex/about"],
       ["Refund & dispute policy", "/refund-policy"],
       ["Safety tips", "/buyer-protection#safety"],
     ],
@@ -70,7 +70,7 @@ export function Footer() {
             {MOBILE_LINKS.map(([l, h]) => <Link key={h} href={h} className="hover:text-white">{l}</Link>)}
           </nav>
           <div className="flex justify-center"><AppBadges compact /></div>
-          <p className="border-t border-white/10 pt-4 text-center text-xs text-white/60">© 2026 Goods.ng · Payments protected by our licensed escrow partner. · <CookieSettingsLink className="underline hover:text-white" /></p>
+          <p className="border-t border-white/10 pt-4 text-center text-xs text-white/60">© 2026 Goods.ng · <CookieSettingsLink className="underline hover:text-white" /></p>
         </div>
 
         {/* Tablet & desktop: full footer */}
@@ -78,7 +78,7 @@ export function Footer() {
           <div className="container-page grid gap-8 py-10 md:grid-cols-3 lg:grid-cols-[repeat(3,1fr)_1.6fr] xl:grid-cols-[1.45fr_repeat(3,0.9fr)_1.4fr]">
             <div className="md:col-span-3 lg:col-span-4 xl:col-span-1">
               <Logo light />
-              <p className="mt-3 max-w-xs text-sm">Buy. Sell. Trade with Confidence. Nigeria&apos;s marketplace with escrow-protected checkout and flexible payments.</p>
+              <p className="mt-3 max-w-xs text-sm">Buy. Sell. Trade with Confidence. Nigeria&apos;s marketplace with verified sellers and moderated listings.</p>
               <div className="mt-4 space-y-1.5 text-sm">
                 <a href="mailto:support@goods.ng" className="flex items-center gap-2 hover:text-white"><Mail className="size-4" /> support@goods.ng</a>
                 <a href="tel:+2342013300000" className="flex items-center gap-2 hover:text-white"><Phone className="size-4" /> +234 201 330 0000</a>
@@ -110,7 +110,7 @@ export function Footer() {
               <p>© 2026 Goods.ng. All rights reserved. · <CookieSettingsLink className="underline hover:text-white" /></p>
               <p className="flex items-center gap-1.5">
                 <ShieldCheck className="size-4 text-brand-400" />
-                Protected Checkout funds are held by our licensed payment &amp; escrow partner.
+                Seller IDs and business registrations are reviewed by our team.
               </p>
             </div>
           </div>

@@ -491,6 +491,9 @@ def execute_refund(db: Session, refund: Refund, order: Order, esc: EscrowTransac
     if refund.status != RefundStatus.APPROVED:
         raise InvalidState("Refund is not approved")
     payment = db.get(Payment, refund.payment_id)
+    if refund.partial:
+        _execute_partial_refund(db, refund, order, esc, payment, actor_id, actor_role)
+        return
     refund.status = RefundStatus.PROCESSING
     amount = min(refund.amount, payment.amount - payment.amount_refunded)
     if amount > 0:
@@ -509,6 +512,23 @@ def execute_refund(db: Session, refund: Refund, order: Order, esc: EscrowTransac
     seller = _seller_user(db, order)
     notify(db, seller.user_id, "refund", "Order refunded", f"Order {order.order_number} was refunded to the buyer.",
            link=f"/seller/orders/{order.id}")
+
+
+def _execute_partial_refund(db: Session, refund: Refund, order: Order, esc: EscrowTransaction, payment: Payment,
+                            actor_id, actor_role) -> None:
+    refund.status = RefundStatus.PROCESSING
+    result = payments.refund_payment(db, payment, refund.amount, refund.reason)
+    refund.provider_refund_ref = result.provider_refund_ref
+    escrow.release(db, order, esc, actor_id=actor_id, actor_role=actor_role, note=refund.reason,
+                   buyer_refund=refund.amount)
+    refund.status, refund.completed_at = RefundStatus.COMPLETED, utcnow()
+    notify(db, order.buyer_id, "refund", "Partial refund issued",
+           f"₦{refund.amount:,.2f} for order {order.order_number} has been refunded to your original payment method.",
+           link=f"/orders/{order.id}")
+    seller = _seller_user(db, order)
+    notify(db, seller.user_id, "refund", "Dispute settled",
+           f"Order {order.order_number}: ₦{refund.amount:,.2f} was refunded to the buyer and "
+           f"₦{esc.seller_amount:,.2f} released to you.", link=f"/seller/orders/{order.id}")
 
 
 # ---------------- disputes ----------------
@@ -580,7 +600,8 @@ def add_dispute_message(db: Session, user: User, dispute_id, body: str, evidence
     return m
 
 
-def resolve_dispute(db: Session, admin: User, dispute_id, outcome: str, notes: str) -> Dispute:
+def resolve_dispute(db: Session, admin: User, dispute_id, outcome: str, notes: str,
+                    refund_amount: Decimal | None = None) -> Dispute:
     d = db.query(Dispute).filter_by(id=dispute_id).with_for_update().one_or_none()
     if not d:
         raise NotFound("Dispute not found")
@@ -602,6 +623,22 @@ def resolve_dispute(db: Session, admin: User, dispute_id, outcome: str, notes: s
         db.add(Refund(order_id=order.id, payment_id=payment.id, dispute_id=d.id, amount=payment.amount,
                       reason=f"Dispute resolution: {clean_text(notes)}"[:300], requested_by_id=admin.id,
                       status=RefundStatus.PENDING_APPROVAL))
+    elif outcome == "partial_refund":
+        # Part of the money back to the buyer (out of the seller's share), the rest to the seller.
+        if order.payment_method == PaymentMethod.BNPL:
+            raise AppError("Partial refunds aren't available for Goods Flex orders; refund in full or release",
+                           code="partial_refund_unsupported")
+        if refund_amount is None or refund_amount <= 0 or refund_amount >= esc.seller_amount:
+            raise AppError(f"Enter an amount between ₦0.01 and ₦{esc.seller_amount - Decimal('0.01'):,.2f} "
+                           "(less than the seller's share). For the whole amount, refund the buyer in full.",
+                           code="invalid_refund_amount")
+        d.status = DisputeStatus.RESOLVED_SPLIT
+        escrow.transition(db, order, esc, S.REFUND_PENDING, actor_id=admin.id, actor_role="admin",
+                          note=f"Dispute resolved with a partial refund of ₦{refund_amount:,.2f}: {notes}")
+        payment = _paid_payment(db, order)
+        db.add(Refund(order_id=order.id, payment_id=payment.id, dispute_id=d.id, amount=refund_amount.quantize(Decimal("0.01")),
+                      reason=f"Partial refund (dispute): {clean_text(notes)}"[:300], requested_by_id=admin.id,
+                      status=RefundStatus.PENDING_APPROVAL, partial=True))
     elif outcome == "cancel":
         d.status = DisputeStatus.CANCELLED
         escrow.transition(db, order, esc, S(d.previous_order_status), actor_id=admin.id, actor_role="admin",

@@ -9,6 +9,7 @@ import { CONDITION_LABEL, nairaCompact } from "@/lib/format";
 import type { Facets } from "@/lib/types";
 import { Button } from "./ui";
 import { useLocations } from "./state-city-select";
+import { useFeatures } from "@/lib/features";
 
 const FILTER_PARAMS = ["state", "city", "min_price", "max_price", "condition", "brand", "verified", "premium", "negotiable",
   "bnpl", "protected", "with_photos", "on_sale", "posted_within"];
@@ -106,6 +107,7 @@ function CategoryCard({ facets }: { facets: Facets }) {
 }
 
 function FilterBody({ facets }: { facets: Facets }) {
+  const { live } = useFeatures();
   const sp = useSearchParams();
   const update = useUpdate();
   const loc = useLocations();
@@ -224,8 +226,8 @@ function FilterBody({ facets }: { facets: Facets }) {
 
       <Section title="Deals & payment">
         {flagRow("on_sale", "on_sale", "Price slashed")}
-        {flagRow("protected", "protected", "Protected Checkout")}
-        {flagRow("bnpl", "bnpl", "Goods Flex (pay small-small)")}
+        {live("checkout") && flagRow("protected", "protected", "Protected Checkout")}
+        {live("flex") && flagRow("bnpl", "bnpl", "Goods Flex (pay small-small)")}
         {flagRow("negotiable", "negotiable", "Negotiable price")}
       </Section>
 

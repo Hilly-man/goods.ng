@@ -1,5 +1,6 @@
 import segno
 from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, Field
 
 from app.core.cache import check_rate_limit
 from app.core.config import settings
@@ -222,3 +223,38 @@ def change(data: ChangePasswordIn, user: CurrentUser, db: DB, response: Response
 from app.modules.auth.google import router as google_router  # noqa: E402
 
 router.include_router(google_router)
+
+
+# ---------------- Google sign-in from the mobile app ----------------
+class GoogleMobileIn(BaseModel):
+    id_token: str = Field(min_length=10, max_length=8000)
+
+
+_GOOGLE_ERRORS = {
+    "unverified": "Your Google email isn't verified. Verify it with Google, or sign in with your password.",
+    "staff": "Staff accounts must sign in with a password and 2FA.",
+    "linked_elsewhere": "This email is already linked to a different Google account.",
+    "disabled": "This account is disabled.",
+}
+
+
+@router.post("/google/mobile", response_model=TokenOut | MfaChallengeOut)
+def google_mobile(data: GoogleMobileIn, request: Request, response: Response, db: DB):
+    from app.modules.auth import google
+
+    if google.provider() == "disabled":
+        raise AppError("Google sign-in isn't available", code="google_unavailable", status_code=503)
+    check_rate_limit(f"gmobile:{client_ip(request)}", 30, 300)
+    try:
+        claims = google.verify_mobile_id_token(data.id_token)
+        user = google.find_or_create_user(db, claims, client_ip(request))
+    except google.OAuthFailure as f:
+        db.rollback()
+        raise AppError(_GOOGLE_ERRORS.get(f.reason, "Google sign-in failed. Please try again."),
+                       code=f"google_{f.reason}", status_code=401) from None
+    if user.totp_enabled_at:
+        db.commit()
+        return MfaChallengeOut(mfa_ticket=service.issue_mfa_ticket(user))
+    audit_auth(db, user, "auth.sign_in", details={"method": "google (app)"})
+    captcha.mark_seen(response)
+    return _token_response(db, response, user, request)

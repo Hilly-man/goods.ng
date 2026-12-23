@@ -12,6 +12,8 @@ import '../theme.dart';
 import '../widgets/app_image.dart';
 import '../widgets/common.dart';
 import 'order_detail_screen.dart';
+import '../state/features_controller.dart';
+import '../widgets/coming_soon.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.product});
@@ -58,6 +60,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _loadQuote() async {
+    if (context.read<FeaturesController>().comingSoon('checkout')) return;
     if (!mounted) return;
     setState(() {
       _quoting = true;
@@ -177,6 +180,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<FeaturesController>().comingSoon('checkout')) {
+      return const ComingSoonScreen(title: 'Checkout', feature: 'checkout');
+    }
     final product = widget.product;
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
