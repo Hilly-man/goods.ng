@@ -111,6 +111,17 @@ services:
           name: goodsng-web
           type: web
           envVarKey: RENDER_EXTERNAL_URL
+      # Every upload is scanned by goodsng-clamav before it is stored; if clamd is down the
+      # upload is refused (503 scan_unavailable), never stored unchecked.
+      - key: ANTIVIRUS_PROVIDER
+        value: clamav
+      - key: CLAMAV_HOST
+        fromService:
+          name: goodsng-clamav
+          type: pserv
+          property: host
+      - key: CLAMAV_PORT
+        value: "3310"
 
   - type: worker
     name: goodsng-worker
@@ -143,6 +154,17 @@ services:
           name: goodsng-web
           type: web
           envVarKey: RENDER_EXTERNAL_URL
+      # Every upload is scanned by goodsng-clamav before it is stored; if clamd is down the
+      # upload is refused (503 scan_unavailable), never stored unchecked.
+      - key: ANTIVIRUS_PROVIDER
+        value: clamav
+      - key: CLAMAV_HOST
+        fromService:
+          name: goodsng-clamav
+          type: pserv
+          property: host
+      - key: CLAMAV_PORT
+        value: "3310"
 
   - type: web
     name: goodsng-web
@@ -202,6 +224,22 @@ services:
       # Public key from `age-keygen`; keep the private key offline (password manager / safe).
       - key: BACKUP_AGE_RECIPIENT
         sync: false
+
+  # Virus scanner for uploads: the official ClamAV image, reachable only on the private network
+  # (clamd on TCP 3310). freshclam inside the image updates signatures. clamd holds the signature
+  # database in memory (~1.5 GB) and briefly needs more while reloading it, hence 2 GB.
+  - type: pserv
+    name: goodsng-clamav
+    runtime: image
+    image:
+      url: docker.io/clamav/clamav:1.4
+    region: frankfurt
+    plan: 1c-2g
+    envVars:
+      - key: CLAMD_STARTUP_TIMEOUT # seconds to wait for the first signature download
+        value: "1800"
+      - key: FRESHCLAM_CHECKS # signature updates per day
+        value: "12"
 
   - type: keyvalue
     name: goodsng-redis
