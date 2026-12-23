@@ -98,6 +98,13 @@ class _ProductGridCardState extends State<ProductGridCard> {
                   fit: StackFit.expand,
                   children: [
                     AppImage(url: p.thumbUrl, fit: BoxFit.cover),
+                    if (!(widget.masonry && !compact) &&
+                        !isVerified(p.seller.verificationLevel))
+                      const Positioned(
+                        left: 6,
+                        bottom: 6,
+                        child: VerifiedBadge(compact: true),
+                      ),
                     Positioned(
                       left: 8,
                       top: 8,
@@ -202,7 +209,12 @@ class _ProductGridCardState extends State<ProductGridCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    PriceText(p.price, size: compact ? 13 : 15),
+                    SlashedPrice(
+                      price: p.price,
+                      compareAtPrice: p.compareAtPrice,
+                      discountPercent: p.discountPercent,
+                      size: compact ? 13 : 15,
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       p.title,
@@ -215,20 +227,11 @@ class _ProductGridCardState extends State<ProductGridCard> {
                         fontWeight: FontWeight.w400,
                       ),
                     ),
-                    if (widget.masonry && (p.snippet ?? '').isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        p.snippet!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.35,
-                          color: Brand.muted,
-                        ),
-                      ),
-                    ],
-                    if (!compact) ...[
+                    // Fixed-height grids get the "Not verified" label on the photo instead (no extra height).
+                    if (!compact &&
+                        (widget.masonry ||
+                            isVerified(p.seller.verificationLevel) ||
+                            p.seller.isPremium)) ...[
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 4,
@@ -270,9 +273,7 @@ class _ProductGridCardState extends State<ProductGridCard> {
                           ),
                       ],
                     ),
-                    if (!compact &&
-                        (isVerified(p.seller.verificationLevel) ||
-                            p.seller.isPremium)) ...[
+                    if (!compact) ...[
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 4,
@@ -451,7 +452,14 @@ class _ProductRowState extends State<ProductRow> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: PriceText(p.price, size: 18)),
+                          Expanded(
+                            child: SlashedPrice(
+                              price: p.price,
+                              compareAtPrice: p.compareAtPrice,
+                              discountPercent: p.discountPercent,
+                              size: 18,
+                            ),
+                          ),
                           _HeartButton(
                             selected: _favourite,
                             onPressed: () async {
@@ -645,7 +653,6 @@ class ProductMasonry extends StatelessWidget {
 
   double _estimate(ProductCard p) {
     var h = productCardRatio(p) + 0.9;
-    if ((p.snippet ?? '').isNotEmpty) h += 0.2;
     if (p.title.length > 38) h += 0.1;
     return h;
   }

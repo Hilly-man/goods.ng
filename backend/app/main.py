@@ -14,17 +14,19 @@ from app.core.db import engine
 from app.core.deps import client_ip, rate_limit_identity
 from app.core.errors import AppError, register_exception_handlers
 from app.core.logging import RequestContextMiddleware, configure_logging
+from app.core.monitoring import init_monitoring
 
 ROUTERS = [
     "auth", "users", "sellers", "categories", "products", "subscriptions", "messaging", "negotiation",
     "payments", "orders", "promotions", "bnpl", "reviews", "notifications", "admin", "staff", "stats", "recommendations", "ads",
-    "marketing", "wallet",
+    "marketing", "wallet", "banners", "features",
 ]
 
 
 def create_app() -> FastAPI:
     settings.validate_for_production()
     configure_logging()
+    init_monitoring("api")
     app = FastAPI(
         title=settings.app_name,
         version="1.0.0",

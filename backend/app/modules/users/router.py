@@ -1,11 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from app.core.cache import check_rate_limit
+from app.core.config import settings
 from app.core.deps import DB, CurrentUser
 from app.core.security import clean_text
+from app.core.time import utcnow
 from app.integrations.storage import store_image
 from app.models import NotificationPreference, Profile
 from app.modules.auth.router import user_out
@@ -111,3 +113,61 @@ def report(data: ReportIn, user: CurrentUser, db: DB):
         cache.invalidate("feed:")
     db.commit()
     return {"reported": True}
+
+
+# ---------------- account deletion & data export ----------------
+class DeleteAccountIn(BaseModel):
+    confirm: str = Field(description='Type "DELETE" to confirm')
+    password: str | None = Field(None, max_length=200)
+
+
+@router.get("/me/deletion-check")
+def deletion_check(user: CurrentUser, db: DB):
+    """Whether the account can be deleted now, and what to finish first if not."""
+    from app.modules.users.account import deletion_blockers
+
+    blockers = deletion_blockers(db, user)
+    return {"can_delete": not blockers, "blockers": blockers}
+
+
+@router.post("/me/delete", status_code=204)
+def delete_me(data: DeleteAccountIn, request: Request, response: Response, user: CurrentUser, db: DB):
+    """Permanently delete (anonymise) the signed-in account. Requires the password, or for accounts that
+    only sign in with Google, the typed confirmation alone."""
+    from app.core.deps import client_ip
+    from app.core.errors import AppError
+    from app.core.security import verify_password
+    from app.modules.audit import audit
+    from app.modules.auth.router import REFRESH_COOKIE
+    from app.modules.users.account import delete_account, deletion_blockers
+
+    check_rate_limit(f"account:delete:{user.id}", 5, 3600)
+    if data.confirm.strip().upper() != "DELETE":
+        raise AppError('Type DELETE to confirm', code="confirmation_required")
+    if not user.google_sub or data.password:
+        if not data.password or not verify_password(data.password, user.password_hash):
+            raise AppError("Your password is incorrect", code="invalid_password")
+    blockers = deletion_blockers(db, user)
+    if blockers:
+        raise AppError(blockers[0]["message"], code=blockers[0]["code"], status_code=409,
+                       details={"blockers": blockers})
+    # Recorded before the personal details are removed, so the deletion itself can be evidenced.
+    audit(db, user, "account.delete", "user", user.id, {"seller": user.seller_profile is not None}, client_ip(request))
+    delete_account(db, user)
+    db.commit()
+    response.delete_cookie(REFRESH_COOKIE, path=f"{settings.api_prefix}/auth")
+
+
+@router.get("/me/export")
+def export_me(user: CurrentUser, db: DB):
+    """Download everything Goods.ng holds about you as JSON (NDPA 2023 data-subject access)."""
+    import json
+
+    from app.modules.users.account import export_data
+
+    check_rate_limit(f"account:export:{user.id}", 5, 86400)
+    body = json.dumps(export_data(db, user), indent=2, ensure_ascii=False)
+    stamp = utcnow().strftime("%Y%m%d")
+    return Response(body, media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="goodsng-my-data-{stamp}.json"',
+                             "Cache-Control": "no-store"})

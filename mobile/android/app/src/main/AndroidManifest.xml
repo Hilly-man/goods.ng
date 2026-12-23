@@ -3,7 +3,6 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <application
         android:label="Goods.ng"
-        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -5,6 +5,7 @@ Revises: b8c9d0e1f2a3
 Create Date: 2026-12-07
 """
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "c9d0e1f2a3b4"

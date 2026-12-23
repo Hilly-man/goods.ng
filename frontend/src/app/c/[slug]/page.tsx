@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const c = await getCategory(slug);
   const description = c.description
     ? truncate(c.description, 155)
-    : `Buy and sell ${c.name.toLowerCase()} on Goods.ng. Compare prices, chat with verified sellers and pay safely with Protected Checkout.`;
+    : `Buy and sell ${c.name.toLowerCase()} on Goods.ng. Compare prices and chat with verified sellers.`;
   return pageMetadata({
     title: `${c.name} for sale in Nigeria`,
     description,
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     image: ogImageUrl({
       eyebrow: c.parent?.name ?? "Category",
       title: c.name,
-      subtitle: "Compare prices, chat with verified sellers and pay safely with Protected Checkout.",
+      subtitle: "Compare prices and chat with verified sellers.",
       badge: "Shop safely",
     }),
     keywords: [

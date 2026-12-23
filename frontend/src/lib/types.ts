@@ -281,7 +281,7 @@ export interface OrderDetail extends Order {
     created_at: string;
     messages: { author_role: string; body: string; evidence_urls: string[]; created_at: string }[];
   }[];
-  refunds: { id: string; amount: Money; status: string; reason: string; created_at: string; completed_at: string | null }[];
+  refunds: { id: string; amount: Money; partial?: boolean; status: string; reason: string; created_at: string; completed_at: string | null }[];
   actions: string[];
   financing?: Record<string, string | null> | null;
 }
@@ -384,4 +384,19 @@ export interface Facets {
     current: string | null;
     items: { slug: string; name: string; count: number }[];
   };
+}
+
+export interface HomeBanner {
+  id: string;
+  eyebrow: string | null;
+  title: string;
+  body: string | null;
+  cta_label: string | null;
+  link_url: string;
+  theme: "forest" | "lime" | "light";
+  image_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
 }

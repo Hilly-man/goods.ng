@@ -30,6 +30,7 @@ from app.models.misc import (
     BnplApplication,
     City,
     FinancingAgreement,
+    HomeBanner,
     Installment,
     InterestSignal,
     MockProviderRecord,

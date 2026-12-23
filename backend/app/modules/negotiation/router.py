@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.core.cache import check_rate_limit
 from app.core.deps import DB, CurrentUser
+from app.core.features import require_live
 from app.models import Negotiation, Product, SellerProfile
 from app.modules.negotiation import service
 
@@ -51,7 +52,7 @@ def neg_out(db, n: Negotiation, user) -> dict:
     }
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[require_live("checkout")])
 def start(data: StartIn, user: CurrentUser, db: DB):
     check_rate_limit(f"offer:{user.id}", 20, 3600)
     n = service.start(db, user, data.product_id, data.amount, data.note)

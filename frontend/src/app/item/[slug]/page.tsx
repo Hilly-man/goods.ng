@@ -19,6 +19,7 @@ import { ProductGrid } from "@/components/product-card";
 import { PremiumBadge, VerifiedBadge } from "@/components/badges";
 import { SectionHeader } from "@/components/sections";
 import { tintFor } from "@/components/icons";
+import { getComingSoon } from "@/lib/server-features";
 
 async function getProduct(slug: string) {
   try {
@@ -187,7 +188,7 @@ function JsonLd({ p }: { p: ProductDetail }) {
 
 async function Content({ params }: Params) {
   const { slug } = await params;
-  const p = await getProduct(slug);
+  const [p, off] = await Promise.all([getProduct(slug), getComingSoon()]);
   const s = p.seller;
   return (
     <>
@@ -253,8 +254,8 @@ async function Content({ params }: Params) {
                 ...(p.subcategory ? [{ label: "Subcategory", value: p.subcategory.name }] : []),
                 { label: "Availability", value: p.quantity > 0 ? `${p.quantity} in stock` : "Out of stock" },
                 { label: "Delivery", value: p.delivery_options.length ? p.delivery_options.map((o) => `${o.label}${Number(o.fee) ? ` · ${naira(o.fee)}` : " · Free"}`).join("\n") : "Pickup only" },
-                { label: "Protected Checkout", value: p.protected_checkout_enabled ? "Yes — escrow protected" : "Not available" },
-                { label: "Goods Flex", value: p.bnpl_enabled ? "Available" : "Not available" },
+                { label: "Protected Checkout", value: off.has("checkout") ? "Coming soon" : p.protected_checkout_enabled ? "Yes — escrow protected" : "Not available" },
+                { label: "Goods Flex", value: off.has("flex") ? "Coming soon" : p.bnpl_enabled ? "Available" : "Not available" },
                 { label: "Listed", value: date(p.published_at ?? p.created_at) },
               ]} />
             </section>
@@ -284,7 +285,7 @@ async function Content({ params }: Params) {
         <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
           <div id="actions" className="scroll-mt-20 rounded-2xl border border-line bg-white p-4 sm:p-5">
             <div className="flex items-baseline justify-between gap-3">
-              <div className="text-2xl font-extrabold text-brand-800 sm:text-3xl">{naira(p.price)}</div>
+              <div className="text-2xl font-extrabold text-brand-600 sm:text-3xl">{naira(p.price)}</div>
               <span className="rounded bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted">{p.negotiable ? "Negotiable" : "Fixed price"}</span>
             </div>
             {p.compare_at_price && p.discount_percent && (
@@ -296,7 +297,9 @@ async function Content({ params }: Params) {
             {!isVerified(s.verification_level) && (
               <div className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
                 <ShieldAlert className="size-4 shrink-0" aria-hidden />
-                <p><b>This seller hasn&apos;t verified their ID.</b> Their phone and WhatsApp are hidden. Chat in the app and pay with Protected Checkout so your money is safe — never pay outside Goods.ng.</p>
+                <p><b>This seller hasn&apos;t verified their ID.</b> Their phone and WhatsApp are hidden. {off.has("checkout")
+                  ? "Keep the chat in the app, inspect the item in person before you pay, and never pay in advance."
+                  : "Chat in the app and pay with Protected Checkout so your money is safe — never pay outside Goods.ng."}</p>
               </div>
             )}
             <div className="mt-4"><ProductActions p={p} /></div>
@@ -333,7 +336,9 @@ async function Content({ params }: Params) {
           <div className="rounded-2xl border border-line bg-white p-4 text-sm">
             <h3 className="font-semibold">Safety tips</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
-              <li>Pay with Protected Checkout — never send money upfront outside Goods.ng.</li>
+              <li>{p.protected_checkout_enabled
+                ? "Pay with Protected Checkout — never send money upfront outside Goods.ng."
+                : "Never send money upfront — inspect the item in person before you pay."}</li>
               <li>Inspect the item before confirming delivery.</li>
               <li>Meet in a safe, public place for pickups.</li>
               {p.delivery_options.length > 0 && <li>Confirm the delivery fee and timeline with the seller.</li>}
@@ -354,13 +359,13 @@ async function Content({ params }: Params) {
       {/* Mobile: keep price and the primary action within thumb reach. */}
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-extrabold leading-tight text-brand-800">{naira(p.price)}</p>
+          <p className="truncate text-lg font-extrabold leading-tight text-brand-600">{naira(p.price)}</p>
           <p className="flex items-center gap-1.5 truncate text-[11px] text-muted">
             <SlashedPrice was={p.compare_at_price} percent={p.discount_percent} badge={false} />
             {p.negotiable ? "Negotiable" : "Fixed price"}
           </p>
         </div>
-        <a href="#actions" className="inline-flex h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold">Chat / Offer</a>
+        <a href="#actions" className="inline-flex h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold">{off.has("checkout") ? "Chat" : "Chat / Offer"}</a>
         {p.protected_checkout_enabled && p.status === "active" && p.quantity > 0 && (
           <Link href={`/checkout/${p.slug}`} className="inline-flex h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-bold text-white">Buy safely</Link>
         )}

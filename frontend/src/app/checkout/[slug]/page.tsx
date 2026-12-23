@@ -15,6 +15,8 @@ import { naira } from "@/lib/format";
 import { StateCitySelect } from "@/components/state-city-select";
 import type { FlexStatus } from "@/components/flex-setup";
 import type { FinancingOption, ProductDetail, User } from "@/lib/types";
+import { useFeatures } from "@/lib/features";
+import { ComingSoonNotice } from "@/components/coming-soon";
 
 type Quote = { unit_price: string; listed_price: string; quantity: number; subtotal: string; delivery_fee: string; protection_fee: string; total: string; negotiated: boolean; seller: { store_name: string } };
 
@@ -254,6 +256,17 @@ function Checkout({ slug, user }: { slug: string; user: User }) {
 
 function Inner({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
+  const { loaded, comingSoon } = useFeatures();
+  if (!loaded) return <PageLoader />;
+  if (comingSoon("checkout")) {
+    return (
+      <div className="container-page max-w-2xl space-y-4 py-6">
+        <h1 className="text-2xl font-bold">Protected Checkout</h1>
+        <ComingSoonNotice feature="checkout" />
+        <Link href={`/item/${slug}`} className="inline-block text-sm font-semibold text-brand-700 hover:underline">← Back to the listing</Link>
+      </div>
+    );
+  }
   return (
     <RequireAuth>
       {(user) => (

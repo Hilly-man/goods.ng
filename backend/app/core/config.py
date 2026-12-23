@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # and staging/production hide the button.
     google_client_id: str | None = None
     google_client_secret: str | None = None
+    # Mobile apps sign in with Google natively and send the ID token. Its audience is the iOS client ID
+    # (iOS) or the web client ID above (Android, via serverClientId). Comma-separated in the environment.
+    google_ios_client_id: str | None = None
     # "I'm not a robot" check on sign-in for devices that haven't signed in within 24h (or after failed attempts).
     # recaptcha = Google reCAPTCHA v2 checkbox · turnstile = Cloudflare Turnstile · mock = dev-only · off = disabled
     captcha_provider: Literal["off", "mock", "recaptcha", "turnstile"] = "mock"
@@ -91,6 +94,18 @@ class Settings(BaseSettings):
     postmark_from: str | None = None
     resend_api_key: str | None = None
     resend_from: str | None = None
+
+    # Error tracking (Sentry). Empty DSN = off.
+    sentry_dsn: str | None = None
+    sentry_traces_sample_rate: float = 0.0
+    release: str | None = None  # e.g. the git SHA, set by the deploy
+
+    # Upload malware scanning
+    antivirus_provider: Literal["off", "mock", "clamav"] = "off"
+    clamav_host: str = "127.0.0.1"
+    clamav_port: int = 3310
+    clamav_socket: str | None = None
+    clamav_timeout_seconds: float = 15.0
 
     # Storage
     storage_backend: Literal["local", "s3", "vercel-blob"] = "local"
@@ -137,7 +152,17 @@ class Settings(BaseSettings):
     # Refuse to let admins use the admin API until TOTP 2FA is enabled. Required in production.
     admin_2fa_required: bool = False
 
-    @field_validator("cors_origins", "trusted_proxy_cidrs", mode="before")
+    # Features switched off and shown as "Coming soon" (comma-separated or a JSON array), e.g. for a
+    # public launch before the licensed partners are live. Their write endpoints return 403
+    # `coming_soon`, and GET /features tells the website and apps what to label.
+    #   checkout   – protected checkout, orders and offers (needs the payment/escrow partner)
+    #   flex       – Goods Flex instalments (needs the licensed lender)
+    #   payouts    – seller bank accounts and withdrawals (needs the payout partner)
+    #   premium    – paid Premium plans
+    #   promotions – paid TOP/Boost promotions
+    coming_soon: Annotated[list[Literal["checkout", "flex", "payouts", "premium", "promotions"]], NoDecode] = []
+
+    @field_validator("cors_origins", "trusted_proxy_cidrs", "coming_soon", mode="before")
     @classmethod
     def split_origins(cls, v):
         if isinstance(v, str):
@@ -206,20 +231,31 @@ class Settings(BaseSettings):
                 problems.append("DATABASE_URL must use sslmode=require (or verify-full) in production")
             if self.storage_backend != "s3":
                 problems.append("STORAGE_BACKEND=s3 is required in production")
+            if self.antivirus_provider != "clamav":
+                problems.append("ANTIVIRUS_PROVIDER must be 'clamav' in production (scan uploads)")
             if not self.redis_url:
                 problems.append("REDIS_URL is required in production (shared rate limiting and cache)")
-            if self.payment_provider == "mock":
-                problems.append("PAYMENT_PROVIDER cannot be 'mock' in production")
-            if self.escrow_provider == "mock":
-                problems.append("A licensed escrow partner integration is required in production")
-            if self.bnpl_provider == "mock":
-                problems.append("A licensed financing partner integration is required in production")
-            if self.bank_data_provider == "mock":
-                problems.append("A real open-banking provider is required in production")
+            # A mock provider is only acceptable when every feature that would use it is switched off.
+            off = set(self.coming_soon)
+            if self.mock_provider_secret == "mock-webhook-signing-secret":
+                problems.append("MOCK_PROVIDER_SECRET must be set to a random value in production "
+                                "(the default is public, so anyone could forge mock webhooks)")
+            if self.payment_provider == "mock" and not {"checkout", "premium", "promotions"} <= off:
+                problems.append("PAYMENT_PROVIDER cannot be 'mock' in production unless COMING_SOON "
+                                "includes checkout, premium and promotions")
+            if self.escrow_provider == "mock" and "checkout" not in off:
+                problems.append("A licensed escrow partner integration is required in production "
+                                "(or add checkout to COMING_SOON)")
+            if self.bnpl_provider == "mock" and "flex" not in off:
+                problems.append("A licensed financing partner integration is required in production "
+                                "(or add flex to COMING_SOON)")
+            if self.bank_data_provider == "mock" and "flex" not in off:
+                problems.append("A real open-banking provider is required in production (or add flex to COMING_SOON)")
             if self.bank_data_provider == "mono" and not self.mono_secret_key:
                 problems.append("MONO_SECRET_KEY is required when BANK_DATA_PROVIDER=mono")
-            if self.payout_provider == "mock":
-                problems.append("A licensed seller-payout partner integration is required in production")
+            if self.payout_provider == "mock" and "payouts" not in off:
+                problems.append("A licensed seller-payout partner integration is required in production "
+                                "(or add payouts to COMING_SOON)")
             if self.captcha_provider in ("mock", "off"):
                 problems.append("CAPTCHA_PROVIDER must be 'recaptcha' or 'turnstile' in production")
             elif not (self.captcha_site_key and self.captcha_secret_key):

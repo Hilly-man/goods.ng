@@ -17,6 +17,7 @@ import 'auth/login_screen.dart';
 import 'chat_screen.dart';
 import 'checkout_screen.dart';
 import 'flex/flex_checkout_screen.dart';
+import '../state/features_controller.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({super.key, required this.slug});
@@ -37,11 +38,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   bool _showSpecs = true;
   int _imageIndex = 0;
 
+  // Offers lead straight to Protected Checkout, so they are hidden while it is coming soon.
+  bool get _offersLive => context.read<FeaturesController>().isLive('checkout');
+
   @override
   void initState() {
     super.initState();
     _load();
   }
+
 
   Future<void> _load() async {
     setState(() {
@@ -383,7 +388,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               label: const Text('Chat with seller'),
             ),
             const SizedBox(height: 8),
-            if (_product!.negotiable)
+            if (_product!.negotiable && _offersLive)
               OutlinedButton.icon(
                 onPressed: () {
                   Navigator.pop(context);
@@ -400,6 +405,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<FeaturesController>(); // rebuild when the feature list arrives
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Listing')),
@@ -452,7 +458,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   showSpecs: _showSpecs,
                   onToggleSpecs: () => setState(() => _showSpecs = !_showSpecs),
                   onMessage: _messageSeller,
-                  onOffer: _makeOffer,
+                  onOffer: _offersLive ? _makeOffer : null,
                   onSave: _toggleFavourite,
                   saved: _favourite,
                   onReport: _report,
@@ -600,6 +606,13 @@ class _Gallery extends StatelessWidget {
                           bg: Color(0xF2FFFFFF),
                           fg: Brand.brand800,
                           icon: Icons.verified_rounded,
+                        )
+                      else
+                        const _GalleryBadge(
+                          label: 'Not verified',
+                          bg: Brand.amber50,
+                          fg: Brand.amber800,
+                          icon: Icons.gpp_maybe_outlined,
                         ),
                     ],
                   ),
@@ -811,7 +824,7 @@ class _Article extends StatelessWidget {
     required this.showSpecs,
     required this.onToggleSpecs,
     required this.onMessage,
-    required this.onOffer,
+    this.onOffer,
     required this.onSave,
     required this.saved,
     required this.onReport,
@@ -823,7 +836,7 @@ class _Article extends StatelessWidget {
   final bool showSpecs;
   final VoidCallback onToggleSpecs;
   final VoidCallback onMessage;
-  final VoidCallback onOffer;
+  final VoidCallback? onOffer;
   final VoidCallback onSave;
   final bool saved;
   final VoidCallback onReport;
@@ -954,6 +967,26 @@ class _Article extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
+                if (!isVerified(p.seller.verificationLevel)) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Brand.amber50,
+                      border: Border.all(color: Brand.amber200),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      "This seller hasn't verified their identity yet, so their phone and WhatsApp are hidden. "
+                      'Chat here and pay with Protected Checkout so your money is held until you receive the item.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Brand.amber900,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 MetaText(
                   '${p.seller.city ?? ''}${p.seller.city != null ? ', ' : ''}${p.seller.state ?? ''}',
                   icon: Icons.location_on_outlined,
@@ -1055,7 +1088,7 @@ class _Article extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (p.negotiable) ...[
+                    if (p.negotiable && onOffer != null) ...[
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
@@ -1339,7 +1372,7 @@ class _SafetyTips extends StatelessWidget {
           ),
           SizedBox(height: 8),
           _Tip(
-            'Pay with Protected Checkout — never send money upfront outside Goods.ng.',
+            'Never send money upfront — inspect the item before you pay.',
           ),
           _Tip('Inspect the item before confirming delivery.'),
           _Tip('Meet in a safe, public place for pickups.'),
@@ -1413,7 +1446,12 @@ class _BottomBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                PriceText(product.price, size: 18),
+                SlashedPrice(
+                  price: product.price,
+                  compareAtPrice: product.compareAtPrice,
+                  discountPercent: product.discountPercent,
+                  size: 18,
+                ),
                 Text(
                   product.negotiable ? 'Negotiable' : 'Fixed price',
                   style: const TextStyle(fontSize: 11, color: Brand.muted),
@@ -1439,8 +1477,10 @@ class _BottomBar extends StatelessWidget {
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
               ),
-              child: const Text(
-                'Chat / Offer',
+              child: Text(
+                context.watch<FeaturesController>().isLive('checkout')
+                    ? 'Chat / Offer'
+                    : 'Chat',
                 style: TextStyle(fontSize: 13.5),
               ),
             ),

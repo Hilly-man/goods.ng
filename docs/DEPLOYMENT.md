@@ -122,6 +122,10 @@ The Mono secret key is used only by the API. Never prefix it with `NEXT_PUBLIC_`
 3. Configure the OAuth consent screen (app name Goods.ng, support email, privacy policy and terms URLs; scopes `openid email profile`) and publish it.
 4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the API only — never as `NEXT_PUBLIC_*`.
 
+**Mobile app.** The app uses Google's native sign-in sheet and sends the ID token to `POST /api/v1/auth/google/mobile`, which checks its signature, issuer, expiry and audience. In the same Google Cloud project also create:
+- an **iOS** OAuth client (bundle ID `ng.goods.goodsNgMobile`): set `GOOGLE_IOS_CLIENT_ID` on the API, build the app with `--dart-define=GOOGLE_IOS_CLIENT_ID=<it>`, and put its reversed form in `mobile/ios/Flutter/GoogleSignIn.xcconfig`;
+- an **Android** OAuth client (package name + the SHA-1 of your release keystore, and of the debug keystore for testing). Nothing to configure in the app: it asks the API for the web client ID and uses it as `serverClientId`.
+
 Without these, development/test use a clearly-labelled mock consent screen and staging/production hide the button. Staff accounts cannot use Google sign-in; accounts with 2FA still have to enter their code.
 
 ## "I'm not a robot" check on sign-in
@@ -206,9 +210,60 @@ Configure provider webhooks to `https://<api-domain>/api/v1/payments/webhooks/<p
 - **Quarterly restore drill** into staging, then run `/admin/reconciliation` and check that the ledger is balanced.
 - Object storage: versioning enabled, cross-region replication for `private/`.
 
+## Upload virus scanning
+
+Production refuses to boot unless `ANTIVIRUS_PROVIDER=clamav`. Run a clamd next to the API (e.g. the `clamav/clamav` Docker image as a private service, ~1.5 GB RAM) and point the API at it with `CLAMAV_HOST`/`CLAMAV_PORT` (default 3310) or `CLAMAV_SOCKET`. freshclam inside that image keeps signatures current. If clamd is down, uploads fail with 503 `scan_unavailable` rather than being stored unchecked; alert on that code.
+
+## Public launch with "Coming soon" features
+
+Goods.ng can open to real users before the licensed partners are signed. `COMING_SOON` switches
+the money features off: their endpoints return 403 `coming_soon`, `GET /api/v1/features` lists
+them, and the website and apps show a "Coming soon" notice instead of the buttons.
+
+| Value | Switches off | Turn on when |
+|---|---|---|
+| `checkout` | Protected Checkout, orders and offers | the payment + escrow partner is live and sandbox-tested |
+| `flex` | Goods Flex applications and set-up | the licensed lender and Mono are live |
+| `payouts` | seller bank accounts and withdrawals | the payout partner is live |
+| `premium` | paid Premium plans (staff can still grant Premium) | online payments are live |
+| `promotions` | paid TOP/Boost (free Premium credits still work) | online payments are live |
+
+What users can do at launch: register, browse and search, list items, chat with sellers, save
+listings, report listings and reviews. Seller ID and business (CAC) checks are reviewed by staff
+in the admin console, so "Verified" badges keep their meaning.
+
+`ENVIRONMENT=production` accepts a mock payment, escrow, financing, open-banking or payout
+provider **only** while every feature that would use it is in `COMING_SOON`, and it requires a
+random `MOCK_PROVIDER_SECRET`. Everything else in the production boot guard still applies, so a
+launch for real users needs these accounts first:
+
+1. **SMS (Termii)** and **email (Resend, Postmark or SMTP)**. Without them nobody receives a
+   verification code, and sellers cannot verify their phone.
+2. **Captcha** (Cloudflare Turnstile or reCAPTCHA) keys.
+3. **S3 storage** with a CDN, **ClamAV** for upload scanning, **Redis**, `TRUSTED_PROXY_CIDRS`.
+4. `ADMIN_2FA_REQUIRED=true` and a super admin with 2FA (`python -m app.create_super_admin`).
+5. **No demo data**: do not run `app.seed --demo` on the launch database (reference data only:
+   `python -m app.seed`).
+6. Terms and Privacy reviewed for a launch without Protected Checkout (they currently describe it).
+
+`render.yaml` already sets `COMING_SOON` to all five features. It still runs as
+`ENVIRONMENT=staging` with console SMS/email, which is fine for a beta with invited testers. Switch
+to `production` once the accounts above exist.
+
+## Go-live checklist
+
+1. **Domain:** `goods.ng` currently returns SERVFAIL. Fix the nameservers at the registrar, then point `goods.ng`/`www` at the website and `api.goods.ng` at the API (the mobile release build uses `https://api.goods.ng/api/v1`).
+2. **Database:** managed Postgres with `sslmode=require`, daily backups and point-in-time recovery; run `alembic upgrade head` on each release.
+3. **Secrets:** fresh random `JWT_SECRET`, `OTP_SECRET`, `DATA_ENCRYPTION_KEY` (never reuse dev values; losing `DATA_ENCRYPTION_KEY` makes encrypted fields unreadable, so store it in a vault).
+4. **Providers:** live payment, escrow, payout, SMS (Termii), email, captcha and S3 keys (the boot guard lists anything missing).
+5. **Security services:** clamd (above), Redis, `TRUSTED_PROXY_CIDRS`, `ADMIN_2FA_REQUIRED=true`, Sentry DSNs.
+6. **Data:** remove demo/seed accounts and listings; create the first super admin and enable 2FA.
+7. **Third parties:** penetration test, legal review of Terms/Privacy, DPO appointment (NDPA).
+8. **Mobile:** see `mobile/RELEASE.md` (signing keystore, store listings, privacy labels).
+
 ## Monitoring and alerting
 
 - Logs: structured JSON on stdout, with `request_id` on every line (also returned in the `x-request-id` header). Ship them to your log platform.
-- Error tracking: add the Sentry SDK (FastAPI and Next.js) with the DSN from secrets. Not wired yet — see STATUS.md.
+- Error tracking: Sentry is wired into the API, worker, website and mobile app and stays off until a DSN is set. Set `SENTRY_DSN` (+ optional `RELEASE` = git SHA) on the API and worker; `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` on the website (the CSP allows the DSN host automatically); build the apps with `--dart-define=SENTRY_DSN=...`. Nothing personal is sent (no bodies, cookies, query strings, user info, local variables or screenshots).
 - Alert on: 5xx rate, p95 latency, `/health/ready` failures, worker job failures (`job_failed` log), `payment_amount_mismatch`, `webhook_invalid_signature` spikes, non-empty reconciliation lists, overdue BNPL instalment growth, spikes in `guarantor_limit_reached` or `provider_error` from Mono, and a drop in successful bank connections.
 - Uptime checks on `/health` and the homepage.

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
 /// Central configuration for the Goods.ng mobile client.
 ///
 /// Override the backend at build time:
@@ -9,8 +11,14 @@ class AppConfig {
 
   static const String _envBase = String.fromEnvironment('API_BASE_URL');
 
+  /// Live servers. Release builds (App Store / Play Store) use these unless overridden with --dart-define,
+  /// so a store build can never ship pointing at a developer's computer.
+  static const String productionApi = 'https://api.goods.ng/api/v1';
+  static const String productionWeb = 'https://goods.ng';
+
   static String get apiBaseUrl {
     if (_envBase.isNotEmpty) return _envBase;
+    if (kReleaseMode) return productionApi;
     // Android emulators reach the host machine through 10.0.2.2.
     if (Platform.isAndroid) return 'http://10.0.2.2:8000/api/v1';
     return 'http://127.0.0.1:8000/api/v1';
@@ -34,6 +42,7 @@ class AppConfig {
   /// Browser origin used for the mock checkout page and web-only fallbacks.
   static String get webBaseUrl {
     if (_envWeb.isNotEmpty) return _envWeb;
+    if (kReleaseMode) return productionWeb;
     if (Platform.isAndroid) return 'http://10.0.2.2:3000';
     return 'http://127.0.0.1:3000';
   }

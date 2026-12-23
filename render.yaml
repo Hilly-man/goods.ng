@@ -52,6 +52,10 @@ envVarGroups:
         value: console
       - key: ADMIN_2FA_REQUIRED
         value: "false"
+      # Money features stay off and show "Coming soon" until the licensed partners are live.
+      # Remove a feature from this list only once its real provider is configured.
+      - key: COMING_SOON
+        value: checkout,flex,payouts,premium,promotions
 
   - name: goodsng-s3
     envVars:

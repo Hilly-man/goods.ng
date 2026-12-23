@@ -94,7 +94,32 @@ def _fail(reason: str) -> RedirectResponse:
 @router.get("/config")
 def google_config():
     p = provider()
-    return {"enabled": p != "disabled", "mock": p == "mock"}
+    return {"enabled": p != "disabled", "mock": p == "mock",
+            # Mobile apps need the web client ID as their serverClientId (Android) to get a usable ID token.
+            "server_client_id": settings.google_client_id if p == "google" else None}
+
+
+def mobile_audiences() -> list[str]:
+    return [a for a in (settings.google_client_id, settings.google_ios_client_id) if a]
+
+
+def verify_mobile_id_token(id_token: str) -> dict:
+    """Check an ID token the mobile app got from Google's native sign-in sheet.
+
+    Signature against Google's keys, issuer, expiry and audience (our web or iOS client ID). The native
+    SDKs don't let us set a nonce, so replay protection is the token's short life plus the audience check.
+    """
+    if provider() == "mock":
+        return _exchange(id_token, "")  # dev only: "mock.<base64 claims>", same as the web mock
+    try:
+        key = _jwks().get_signing_key_from_jwt(id_token)
+        claims = jwt.decode(id_token, key.key, algorithms=["RS256"], audience=mobile_audiences(), leeway=30)
+    except jwt.PyJWTError as e:
+        log.warning("google_mobile_id_token_invalid", extra={"error": str(e)})
+        raise OAuthFailure("google") from e
+    if claims.get("iss") not in ISSUERS:
+        raise OAuthFailure("google")
+    return claims
 
 
 @router.get("/start")

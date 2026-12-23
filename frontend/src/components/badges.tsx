@@ -8,7 +8,7 @@ export function VerifiedBadge({ level, compact }: { level: VerificationLevel; co
   if (!isVerified(level)) {
     return (
       <span
-        title="This seller hasn't verified their ID. Their contact details are hidden — chat in the app and use Protected Checkout."
+        title="This seller hasn't verified their ID. Their contact details are hidden — chat in the app and never pay in advance."
         className="relative inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
       >
         <ShieldAlert className="size-3.5" aria-hidden />

@@ -8,7 +8,7 @@ export const TWITTER_HANDLE = process.env.NEXT_PUBLIC_TWITTER_HANDLE?.trim() || 
 export const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID?.trim() || undefined;
 
 export const DEFAULT_DESCRIPTION =
-  "Nigeria's marketplace for phones, cars, electronics, fashion, property and more. Chat and negotiate with sellers, pay with escrow-protected checkout, or spread payments with Goods Flex.";
+  "Nigeria's marketplace for phones, cars, electronics, fashion, property and more. Chat and negotiate with verified sellers, and buy and sell with confidence.";
 
 export const DEFAULT_KEYWORDS = [
   "Goods.ng",
@@ -66,8 +66,8 @@ export function ogImageUrl(input: {
 export const DEFAULT_OG_IMAGE = ogImageUrl({
   eyebrow: "Nigeria's trusted marketplace",
   title: "Buy. Sell. Trade with Confidence.",
-  subtitle: "Chat and negotiate directly, pay with escrow-protected checkout, or spread the cost with Goods Flex.",
-  badge: "Protected Checkout",
+  subtitle: "Chat and negotiate directly with verified sellers across Nigeria.",
+  badge: "Verified sellers",
 });
 
 export type PageMetadataInput = {

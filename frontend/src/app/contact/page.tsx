@@ -68,7 +68,7 @@ export default function Page() {
           <HelpCircle className="size-6 shrink-0 text-brand-700" />
           <span>
             <span className="block font-semibold">Check our Frequently Asked Questions</span>
-            <span className="text-sm text-muted">Fees, delivery, disputes, Premium and Goods Flex — answered.</span>
+            <span className="text-sm text-muted">Buying safely, selling, verification and fees — answered.</span>
           </span>
         </span>
         <Link href="/faq" className="inline-flex h-11 shrink-0 items-center rounded-lg bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800">

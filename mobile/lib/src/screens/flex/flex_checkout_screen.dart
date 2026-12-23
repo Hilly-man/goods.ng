@@ -14,6 +14,8 @@ import '../../widgets/common.dart';
 import 'flex_application_screen.dart';
 import 'flex_common.dart';
 import 'flex_hub_screen.dart';
+import '../../state/features_controller.dart';
+import '../../widgets/coming_soon.dart';
 
 class FlexCheckoutScreen extends StatefulWidget {
   const FlexCheckoutScreen({super.key, required this.product});
@@ -68,6 +70,7 @@ class _FlexCheckoutScreenState extends State<FlexCheckoutScreen> {
   }
 
   Future<void> _load() async {
+    if (context.read<FeaturesController>().comingSoon('flex')) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -230,6 +233,9 @@ class _FlexCheckoutScreenState extends State<FlexCheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<FeaturesController>().comingSoon('flex')) {
+      return const ComingSoonScreen(title: 'Pay small-small', feature: 'flex');
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Pay small-small')),
       body: SafeArea(child: _body()),

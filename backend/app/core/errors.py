@@ -86,4 +86,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unhandled(_: Request, exc: Exception):
         log.exception("unhandled_error")
+        from app.core.config import settings
+
+        if settings.sentry_dsn:
+            import sentry_sdk
+
+            sentry_sdk.capture_exception(exc)
         return JSONResponse(status_code=500, content=_body("internal_error", "Something went wrong"))

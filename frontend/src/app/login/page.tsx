@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <AuthShell title="Welcome back" sub="Sign in to chat, make offers and buy safely.">
+    <AuthShell title="Welcome back" sub="Sign in to chat with sellers, save listings and sell.">
       <Suspense>
         <LoginForm />
       </Suspense>

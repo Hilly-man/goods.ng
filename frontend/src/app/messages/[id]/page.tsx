@@ -11,6 +11,7 @@ import { http, errorMessage } from "@/lib/api";
 import { usePolling } from "@/lib/hooks";
 import { naira } from "@/lib/format";
 import type { User } from "@/lib/types";
+import { useFeatures } from "@/lib/features";
 
 type Msg = { id: string; sender_id: string; body: string; kind: string; offer_id: string | null; read_at: string | null; created_at: string };
 type Conv = {
@@ -22,6 +23,7 @@ type Conv = {
 
 function Thread({ id, user }: { id: string; user: User }) {
   const [conv, setConv] = useState<Conv | null>(null);
+  const { comingSoon } = useFeatures();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const toast = useToast();
@@ -95,7 +97,7 @@ function Thread({ id, user }: { id: string; user: User }) {
         })}
         <div ref={end} />
       </div>
-      <p className="bg-amber-50 px-3 py-1.5 text-center text-[11px] text-amber-900">Never send money outside Goods.ng Protected Checkout. Staff will never ask for your OTP.</p>
+      <p className="bg-amber-50 px-3 py-1.5 text-center text-[11px] text-amber-900">{comingSoon("checkout") ? "Never pay in advance — inspect the item before you pay." : "Never send money outside Goods.ng Protected Checkout."} Staff will never ask for your OTP.</p>
       <form onSubmit={send} className="flex gap-2 border-t border-line bg-white p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Write a message…" aria-label="Message" className="input flex-1 rounded-full" />
         <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-700 text-white disabled:opacity-50"><Send className="size-5" /></button>
