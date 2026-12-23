@@ -78,6 +78,18 @@ envVarGroups:
       - key: MEDIA_BASE_URL
         sync: false
 
+  # Admin console on its own subdomain, served by goodsng-web (frontend/src/proxy.ts).
+  # Leave both blank until a custom domain such as admin.goods.ng is attached to goodsng-web;
+  # until then the console is at /admin on the site. Set both to the same https:// origin, then
+  # redeploy goodsng-web (NEXT_PUBLIC_ADMIN_URL is baked in at build time) and goodsng-api
+  # (staff invite links). Never point these at a host goodsng-web doesn't serve.
+  - name: goodsng-admin
+    envVars:
+      - key: ADMIN_URL
+        sync: false
+      - key: NEXT_PUBLIC_ADMIN_URL
+        sync: false
+
 services:
   - type: web
     name: goodsng-api
@@ -92,6 +104,7 @@ services:
       - fromGroup: goodsng-shared
       - fromGroup: goodsng-s3
       - fromGroup: goodsng-public-media
+      - fromGroup: goodsng-admin
       - key: DATABASE_URL
         fromDatabase:
           name: goodsng-db
@@ -176,6 +189,7 @@ services:
     healthCheckPath: /
     envVars:
       - fromGroup: goodsng-public-media
+      - fromGroup: goodsng-admin
       # Private-network address (e.g. goodsng-api:10000); next.config.ts turns it into
       # the absolute URL used by the /api/v1 and /media rewrites.
       - key: API_INTERNAL_URL
