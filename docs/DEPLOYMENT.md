@@ -58,8 +58,9 @@ and Key Value (Redis).
    minutes; the API later runs `alembic upgrade head` as its pre-deploy command.
 2. Open `goodsng-web`'s `onrender.com` URL. If the first API deploy raced database provisioning,
    redeploy `goodsng-api`.
-3. Seed demo data once from **goodsng-api → Shell**: `python -m app.seed --demo`
-   (optionally `python -m app.seed_images`). Changes made in the shell are not preserved.
+3. Load reference data (categories, plans) once from **goodsng-api → Shell**: `python -m app.seed`.
+   This is the launch database, so never add `--demo` here. Then create the first super admin
+   (see "Staff accounts & the first super admin").
 4. To use a custom domain, add it to `goodsng-web`, then update `NEXT_PUBLIC_SITE_URL` (build-time)
    and the API's `FRONTEND_URL`/`CORS_ORIGINS` to `https://your-domain` and redeploy. These values
    default to the `onrender.com` URL via `RENDER_EXTERNAL_URL`.
