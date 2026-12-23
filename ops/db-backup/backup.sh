@@ -1,6 +1,7 @@
 #!/bin/sh
 # Dump the database, check the dump can be read back, and upload it to S3 storage in a separate
-# account. Exits non-zero on any failure, so Render marks the run failed and notifies you.
+# account. Exits non-zero on any failure, so the Render cron run or GitHub Actions run is marked
+# failed and you are notified.
 #
 # Environment:
 #   DATABASE_URL            database to back up (Render: internal connection string)
