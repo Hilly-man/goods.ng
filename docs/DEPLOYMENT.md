@@ -102,6 +102,27 @@ Notes specific to the paid Blueprint:
 - Secrets marked `generateValue: true` are created on first sync. Back up
   `DATA_ENCRYPTION_KEY` separately — losing it makes encrypted KYC identifiers unreadable.
 
+### The launch database (Render Postgres)
+
+Render Postgres (`goodsng-db` in `render.yaml`) is the production database. The Vercel + Neon
+deployment is a demo only.
+
+- **Connection:** the API and worker use the database's internal (private network) URL, which only
+  works from services in the same region, so keep every service in `frankfurt`. With
+  `ENVIRONMENT=production` the app adds `sslmode=require` to a URL without one, so the connection
+  is always encrypted. `ipAllowList: []` blocks connections from the internet; to run a one-off
+  command from a workstation, add your IP temporarily and use the external URL.
+- **Plan:** use a paid instance type. The free type has no backups or point-in-time recovery and
+  expires.
+- **Point-in-time recovery:** included on paid instances. The window depends on the workspace plan
+  (3 days on Hobby, 7 days on Pro and above). A restore creates a **new** database, so you can
+  check it before pointing the services at it; you can't restore to within 10 minutes of now.
+- **Off-site copy:** point-in-time recovery doesn't cover mistakes found after the window closes,
+  and **deleting the database deletes its backups**. Run a daily `pg_dump -Fc` to storage in a
+  separate account (see Backups and recovery below), and test a restore before launch.
+- **Data:** run `python -m app.seed` (reference data only) once, then create the first super admin.
+  Do not run `app.seed --demo` on this database.
+
 ## Provider configuration (Goods Flex)
 
 | Variable | Development | Staging / production |

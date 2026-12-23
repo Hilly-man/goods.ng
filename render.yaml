@@ -9,7 +9,8 @@
 #     Switch to production only after wiring real providers, SMS/email,
 #     a captcha and TRUSTED_PROXY_CIDRS (see docs/DEPLOYMENT.md).
 #   - The API runs `alembic upgrade head` as its pre-deploy command.
-#   - Seed demo data once from the API's Render Shell: python -m app.seed --demo
+#   - goodsng-db is the launch database. Seed reference data once from the API's Render Shell:
+#     python -m app.seed   (never --demo here; see docs/DEPLOYMENT.md)
 #   - Custom domain: set NEXT_PUBLIC_SITE_URL (build-time) and FRONTEND_URL/CORS_ORIGINS
 #     to https://your-domain, then redeploy. See docs/DEPLOYMENT.md → "Deploy on Render".
 
